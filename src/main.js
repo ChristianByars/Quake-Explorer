@@ -374,12 +374,12 @@ function showScenario(w) {
   const long = G.distance(...w.tr[0], ...w.tr.at(-1)) / 2, reach = (long + 10 ** ((3.67 + 1.17 * w.M - 3.5) / 3.19)) / 111;
   const hits = CITIES.map(([name, lat, lon]) => ({ name, lat, lon, ...shakeAt(w, lat, lon) })).filter(c => c.mi >= 4 && c.km < 600).sort((a, b) => b.mi - a.mi).map(c => ({ ...c, level: Math.round(c.mi) }));
   globe.flyTo(mid[0], mid[1], w.M >= 8.5 ? 2600 : w.M >= 7.8 ? 1500 : 1100);
-  globe.setFault(w.tr, (lat, lon) => { const { mi } = shakeAt(w, lat, lon); return mi < 3.5 ? null : [shakeColour(mi), Math.min(0.72, (mi - 3.5) * 0.5)]; }, reach);
+  globe.setFault(w.tr, (lat, lon) => { const { mi } = shakeAt(w, lat, lon); return mi < 3.5 ? null : [shakeColour(mi), Math.min(0.82, (mi - 3.5) * 0.9)]; }, reach);
   openCard([
     mag(w.M), el('p.title', null, w.n), el('p', null, w.f),
     wavesButton({ name: w.n + ' (what if)', mag: w.M, lat: w.tr[0][0], lon: w.tr[0][1], depth: w.d, back: () => showScenario(w) }),
     el('h2', null, 'Who would feel it'),
-    el('ul.shake', null, hits.map(c => el('li', null, el('b', { style: `background:${MMIC[c.level]}` }, MMI[c.level][0]), el('span', null, c.name, el('small', null, `${MMI[c.level][1]}. ${c.km < 10 ? 'Next to the fault' : G.span(c.km) + ' from the fault'}.`))))),
+    el('ul.shake', null, hits.map(c => el('li', null, el('b' + (c.level > 9 ? '.deep' : ''), { style: `background:${MMIC[c.level]}` }, MMI[c.level][0]), el('span', null, c.name, el('small', null, `${MMI[c.level][1]}. ${c.km < 10 ? 'Next to the fault' : G.span(c.km) + ' from the fault'}.`))))),
     el('p.fine', null, 'I to X is the Mercalli scale, in the USGS ShakeMap colours. These are rough estimates from magnitude and distance (Bakun and Wentworth, 1997). The formula was fitted to California and leaves out local soil, so do not plan by it.'),
   ], { onclose: () => { S.scenario = null; globe.setFault(null); clearSelection(); modeLabels(); } });
   select(w, null);

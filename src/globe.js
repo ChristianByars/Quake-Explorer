@@ -219,8 +219,8 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
       fragmentShader: `uniform vec3 ink; uniform float dpr; varying vec3 vTint; varying float vR;
         void main(){ vec2 p=(gl_PointCoord-.5)*(2.*vR+4.*dpr);
           float d=length(p)-vR;
-          float a=1.-smoothstep(.0,1.,d-1.2*dpr); if(a<.01) discard;
-          gl_FragColor=vec4(mix(vTint,ink,smoothstep(-.6,.6,d)),a*.94);
+          float a=1.-smoothstep(.0,1.,d-1.5*dpr); if(a<.01) discard;
+          gl_FragColor=vec4(mix(vTint,ink,smoothstep(-.6,.6,d)),a);
           #include <colorspace_fragment>
         }`,
     });

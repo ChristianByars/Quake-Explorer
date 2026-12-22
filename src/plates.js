@@ -247,7 +247,7 @@ export function seamGeometry(plates) {
 export function seamMaterial(clippingPlanes, count, tint) {
   return new THREE.ShaderMaterial({
     clipping: true, clippingPlanes, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { tint: { value: tint }, reach: { value: 0 }, strength: { value: 1 }, lift: { value: new Float32Array(count) } },
+    uniforms: { tint: { value: tint }, reach: { value: 0 }, strength: { value: 0.72 }, lift: { value: new Float32Array(count) } },
     vertexShader: `#include <clipping_planes_pars_vertex>
       attribute vec3 across; attribute vec2 pair; uniform float reach, lift[${count}]; varying float vOn;
       void main(){
