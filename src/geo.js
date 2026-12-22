@@ -79,8 +79,11 @@ export function span(km) {
 }
 
 const WIDEST = 34;
-/** Size of a quake's dot on the week's globe, in pixels. The time bar's marks use the same scale. */
+/** Size of a quake's dot on the week's globe, in pixels. */
 export const dotSize = M => Math.min(WIDEST, 2.7 * 1.58 ** (M - 2.5));
+
+/** How tall a quake's mark is in the time bar, up to 1. Steeper than the dots, so the strongest quakes stand out. */
+const markHeight = M => Math.min(1, (2.7 * 1.58 ** (M - 2.5)) / 34);
 
 /**
  * The time bar's marks, one per quake of `min` or more in that week. `at` is when it struck, from 0 at the start of the week
@@ -88,4 +91,4 @@ export const dotSize = M => Math.min(WIDEST, 2.7 * 1.58 ** (M - 2.5));
  */
 export const weekMarks = (quakes, start, end, min = 0) => quakes
   .filter(q => q.mag >= min && q.time >= start && q.time <= end)
-  .map(q => ({ at: (q.time - start) / (end - start), tall: dotSize(q.mag) / WIDEST }));
+  .map(q => ({ at: (q.time - start) / (end - start), tall: markHeight(q.mag) }));

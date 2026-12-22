@@ -72,7 +72,7 @@ test('the time bar has exactly one mark per quake, at the moment it struck', () 
   byTime(marks.map(m => start + m.at * (end - start))).forEach((t, i) => near(t, times[i], 1));
 });
 
-test('stronger quakes have taller marks, on the scale of the dots on the globe', () => {
+test('stronger quakes have taller marks in the time bar', () => {
   const at = Object.fromEntries(week.map(q => [q.time, q.mag])); // no two quakes in this week share a moment
   const marks = g.weekMarks(week, start, end).map(m => ({ ...m, mag: at[Math.round(start + m.at * (end - start))] })).sort((a, b) => a.mag - b.mag);
   assert.equal(marks.at(-1).mag, 7.1);
