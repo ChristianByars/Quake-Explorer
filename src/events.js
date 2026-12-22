@@ -14,3 +14,6 @@ export const HIST=[
  {n:"Haiti",y:"January 12, 2010",M:7.0,lat:18.44,lon:-72.57,d:13,f:"A shallow quake close to Port-au-Prince. Far smaller than the giants on this list, but among the deadliest of the century because of where it struck."},
  {n:"Northridge, Los Angeles",y:"January 17, 1994",M:6.7,lat:34.21,lon:-118.54,d:18,f:"It struck right under the San Fernando Valley on a fault nobody knew about, and became one of the costliest quakes in US history."},
  {n:"Deep under Bolivia",y:"June 8, 1994",M:8.2,lat:-13.84,lon:-67.55,d:631,f:"So deep, 631 km, that it did little damage, yet it was felt as far away as Toronto. Deep quakes happen inside a plate diving into the mantle."}];
+
+/** The famous quakes, in the same shape as this week's. The time only puts them in order. */
+export const FAMOUS = HIST.map(h => ({ famous: true, id: h.n, place: h.n, date: h.y, time: Date.parse(h.y), mag: h.M, lat: h.lat, lon: h.lon, depth: h.d, text: h.f }));

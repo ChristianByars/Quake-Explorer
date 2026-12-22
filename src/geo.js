@@ -54,6 +54,8 @@ export function lineAt(edges, lat, lon, pxPerKm, slop) {
 
 /** Quakes are called shallow down to here, in km. */
 export const SHALLOW = 70;
+/** And deep from here, in km. */
+export const DEEP = 300;
 
 /**
  * How the card places a quake `km` from the nearest plate line. Up to 25 km it is on the edge of both plates, because the
