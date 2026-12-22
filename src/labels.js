@@ -7,7 +7,7 @@ const SEAS = [
 ].map(([text, lat, lon]) => ({ text, lat, lon, cls: 'sea', from: 0 }));
 
 /** Weight and size of each kind of name, as in styles.css. */
-const TYPE = { land: '700 13px ', city: '500 13px ', sea: '500 14.5px ', pin: '600 15px ' };
+const TYPE = { land: '600 13px ', city: '500 13px ', sea: '500 14.5px ', pin: '500 15px ' };
 
 const PIN = 30; // pixels: how tall a pin is, as in styles.css
 const REACH = 8; // pixels: how far above and below itself a pin can be pressed, as in styles.css
