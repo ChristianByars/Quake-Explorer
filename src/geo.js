@@ -77,3 +77,15 @@ export function span(km) {
   const r = n => (n >= 100 ? Math.round(n / 10) * 10 : n >= 10 ? Math.round(n) : Math.max(1, Math.round(n)));
   return `${r(km).toLocaleString('en-US')} km (${r(km * 0.6214).toLocaleString('en-US')} miles)`;
 }
+
+const WIDEST = 34;
+/** Size of a quake's dot on the week's globe, in pixels. The time bar's marks use the same scale. */
+export const dotSize = M => Math.min(WIDEST, 2.7 * 1.58 ** (M - 2.5));
+
+/**
+ * The time bar's marks, one per quake of `min` or more in that week. `at` is when it struck, from 0 at the start of the week
+ * to 1 at the end; `tall` is its height, up to 1.
+ */
+export const weekMarks = (quakes, start, end, min = 0) => quakes
+  .filter(q => q.mag >= min && q.time >= start && q.time <= end)
+  .map(q => ({ at: (q.time - start) / (end - start), tall: dotSize(q.mag) / WIDEST }));

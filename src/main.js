@@ -39,7 +39,6 @@ const S = {
 const M = (x, d = 1) => 'M' + x.toFixed(d);
 const plateName = code => (PLATE[code] || plates.find(p => p.id === code)?.name || code) + ' plate';
 const when = t => new Date(t).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const dotSize = m => Math.min(34, 2.7 * 1.58 ** (m - 2.5));
 const fameSize = m => 6 + (m - 7) * 5; // the week's scale would bury the map under ten giants
 
 /* ================= cards ================= */
@@ -143,7 +142,7 @@ function showQuake(q, { fly = true } = {}) {
     el('h2', null, 'Why here'), ...whyHere(q.lat, q.lon),
     /^https:\/\//.test(q.url || '') && el('p', { style: 'margin-top:20px' }, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'Read the USGS report')),
   ], { onclose: clearSelection });
-  select(q, { lat: q.lat, lon: q.lon, r: q.famous ? fameSize(q.mag) : dotSize(q.mag) });
+  select(q, { lat: q.lat, lon: q.lon, r: q.famous ? fameSize(q.mag) : G.dotSize(q.mag) });
   refreshCurrent();
 }
 function showPlate(p) {
@@ -185,11 +184,11 @@ function sizeQuakes() {
   globe.quakes.size(q => {
     if (q.mag < S.min || q.time > now) return 0;
     const fresh = full ? 0 : Math.max(0, 1 - (now - q.time) / (5 * 36e5));
-    return dotSize(q.mag) * (1 + 1.1 * fresh * fresh);
+    return G.dotSize(q.mag) * (1 + 1.1 * fresh * fresh);
   });
 }
 function plotQuakes() {
-  globe.quakes.set([...S.quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: dotSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
+  globe.quakes.set([...S.quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
   sizeQuakes();
 }
 function weekPanel() {

@@ -58,3 +58,46 @@ test('wording: ago, big and span', () => {
   assert.equal(g.big(45.2), '45');
   assert.equal(g.span(647), '650 km (400 miles)');
 });
+
+// The saved USGS week, read straight from the file.
+const saved = JSON.parse(readFileSync(new URL('../data/snapshot.geojson', import.meta.url)));
+const week = saved.features.map(f => ({ mag: f.properties.mag, time: f.properties.time }));
+const end = saved.metadata.generated, start = end - 7 * 864e5;
+const byTime = list => [...list].sort((a, b) => a - b);
+
+test('the time bar has exactly one mark per quake, at the moment it struck', () => {
+  const marks = g.weekMarks(week, start, end);
+  assert.equal(marks.length, week.length);
+  const times = byTime(week.map(q => q.time));
+  byTime(marks.map(m => start + m.at * (end - start))).forEach((t, i) => near(t, times[i], 1));
+});
+
+test('stronger quakes have taller marks, on the scale of the dots on the globe', () => {
+  const at = Object.fromEntries(week.map(q => [q.time, q.mag])); // no two quakes in this week share a moment
+  const marks = g.weekMarks(week, start, end).map(m => ({ ...m, mag: at[Math.round(start + m.at * (end - start))] })).sort((a, b) => a.mag - b.mag);
+  assert.equal(marks.at(-1).mag, 7.1);
+  assert.ok(marks.at(-1).tall > marks.at(-2).tall, 'the 7.1 has the tallest mark');
+  marks.forEach((m, i) => i && assert.ok(m.tall >= marks[i - 1].tall, `${m.mag} is shorter than ${marks[i - 1].mag}`));
+  // Heights in the 38 px bar, from the design.
+  for (const [mag, px] of [[2.5, 3], [4.5, 7], [7.1, 25], [8.1, 38], [9.5, 38]])
+    near(g.weekMarks([{ mag, time: start }], start, end)[0].tall * 38, px, 0.7);
+});
+
+test('the 4.5 and 6 filters leave exactly the marks of those quakes', () => {
+  for (const min of [0, 4.5, 6]) {
+    const marks = g.weekMarks(week, start, end, min), kept = byTime(week.filter(q => q.mag >= min).map(q => q.time));
+    assert.deepEqual(byTime(marks.map(m => Math.round(start + m.at * (end - start)))), kept);
+  }
+  assert.equal(g.weekMarks([{ mag: 4.5, time: start }, { mag: 4.4, time: start }], start, end, 4.5).length, 1);
+});
+
+test('marks stay inside the week', () => {
+  const at = times => g.weekMarks(times.map(time => ({ mag: 5, time })), start, end).map(m => m.at);
+  assert.deepEqual(at([start, end]), [0, 1]);
+  assert.deepEqual(at([start - 1, end + 1]), []);
+  assert.deepEqual(at([]), []);
+});
+
+test('the same quakes always give the same marks', () => {
+  assert.deepEqual(g.weekMarks(week, start, end), g.weekMarks(week, start, end));
+});
