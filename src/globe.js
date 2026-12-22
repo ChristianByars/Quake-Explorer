@@ -14,6 +14,8 @@ const MOUSE = 8, TOUCH = 18; // how far beside a dot or a line a pointer still c
 const STILL = 200; // ms the view has to rest before sharper tiles are asked for
 /** How far from the middle of the Earth borders are drawn: as low as they can sit without sinking, or they slide off their place near the edge of a close view. The ground, dots and names are at 1. */
 const BORDER = 1.0004;
+const LAND_MS = 1900; // how long the plates take to fly in
+const FADE_MS = 400; // how long the rest takes to fade in once they have
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -53,7 +55,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     return { ...plate, mesh, strip };
   });
   const { geometry: ribbon, lines } = seamGeometry(pieces, edges);
-  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'), 0.72)), lit = new THREE.Mesh(ribbon, seamMaterial(colour('accent'), 1));
+  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'))), lit = new THREE.Mesh(ribbon, seamMaterial(colour('accent')));
   seams.renderOrder = 1;
   lit.renderOrder = 2;
   world.add(seams, lit);
@@ -68,16 +70,48 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   }
   const glow = createGlow(colour('air'));
   scene.add(glow.mesh);
-  /** Hangs the bundled images on the globe as they arrive. Without them it stays a plain sea colour, and everything else works. */
-  function dress({ photo, slopes }) {
-    for (const [name, url] of [['photo', photo], ['slopes', slopes]])
-      loadMap(url, { colour: name === 'photo', anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }).then(map => {
-        ground3d.uniforms[name].value = map;
-        ground3d.uniforms[name + 'On'].value = 1;
-        dirty = true;
-      }).catch(() => {});
+  /** The bundled images that have loaded, and how much of each shows: from 0, a plain sea colour, to 1. */
+  const maps = [];
+  /** Hands an image to the graphics card, which stops the page for a moment. */
+  function hang({ name, map }) {
+    renderer.initTexture(map);
+    ground3d.uniforms[name].value = map;
   }
-  const borderLines = new THREE.LineSegments(undefined, new THREE.LineBasicMaterial({ color: colour('border'), transparent: true, opacity: 0.4 }));
+  function wear(image, much) {
+    image.worn = ground3d.uniforms[image.name + 'On'].value = much;
+    dirty = true;
+  }
+  /**
+   * Loads the bundled images. Done once they are ready to show, or can't be had: then the globe stays plain, and everything else works.
+   * Images that miss the start are left for `fadeIn`, which hangs each one once it is there and the plates have landed.
+   */
+  async function dress(urls) {
+    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    await Promise.all(Object.entries(urls).map(([name, url]) => loadMap(url, { colour: name === 'photo', anisotropy }).then(map => { maps.push({ name, map, worn: 0 }); }, () => {})));
+    await rehearsed;
+    if (!waiting) return;
+    maps.forEach(hang);
+    for (const m of maps) wear(m, 1);
+    rehearse();
+    for (const m of maps) wear(m, 0);
+    await drawnUp();
+    if (waiting) for (const m of maps) wear(m, 1);
+  }
+  /** Done once the graphics card has caught up with everything it was given. */
+  function drawnUp() {
+    const gl = renderer.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return new Promise(done => {
+      // Without an answer the graphics card was lost, and there is nothing to wait for.
+      const look = () => {
+        if (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.UNSIGNALED) return requestAnimationFrame(look);
+        gl.deleteSync(mark);
+        done();
+      };
+      look();
+    });
+  }
+  const borderLines = new THREE.LineSegments(undefined, new THREE.LineBasicMaterial({ color: colour('border'), transparent: true }));
   {
     const pts = [];
     for (const row of borders) {
@@ -97,14 +131,41 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     world.add(borderLines);
   }
 
-  /** Lines keep the same width on screen, so they are updated whenever the view changes. */
-  function drawLines() {
-    const landed = landing === null;
-    borderLines.visible = seams.visible = landed;
-    lit.visible = landed && !!litPair;
+  /** Lines keep the same width on screen, so they are updated whenever the view changes. They and the dots also fade in. */
+  function setLines() {
     seams.material.uniforms.reach.value = SEAM / 2 / pxPerRad();
     lit.material.uniforms.reach.value = LIT / 2 / pxPerRad();
-    for (const p of pieces) p.strip.visible = landed;
+    borderLines.material.opacity = 0.4 * shown;
+    seams.material.uniforms.strength.value = 0.72 * shown;
+    lit.material.uniforms.strength.value = shown;
+    quakes.mesh.material.uniforms.strength.value = Math.min(shown, dotted);
+  }
+  /** Before the plates fly only the sky shows, and only the plates until they have landed. */
+  function raise(plates = !waiting, rest = landing === null) {
+    embers.visible = plates;
+    for (const p of pieces) { p.mesh.visible = plates; p.strip.visible = rest; }
+    borderLines.visible = seams.visible = quakes.mesh.visible = glow.mesh.visible = rest;
+    lit.visible = rest && !!litPair;
+  }
+  /** Draws everything once, out of sight, as the first time is slow. The real picture follows in the same frame and covers it. */
+  function rehearse() {
+    const dots = quakes.mesh.geometry, line = lit.material.uniforms.only.value, pair = line.clone();
+    raise(true, true);
+    lit.visible = true;
+    line.set(-1, -1);
+    quakes.mesh.geometry = oneDot;
+    place();
+    setLines();
+    renderer.render(scene, camera);
+    quakes.mesh.geometry = dots;
+    line.copy(pair);
+    draw();
+  }
+  function draw() {
+    raise();
+    place();
+    setLines();
+    renderer.render(scene, camera);
   }
 
   /* ---------- markers: always face you, sized in screen pixels ---------- */
@@ -113,14 +174,14 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
       transparent: true,
       depthWrite: false,
       depthTest: false, // the shader hides what is round the back, so no dot is ever cut in half
-      uniforms: { ink: { value: colour('outline') }, dpr: { value: dpr }, zoom: { value: 1 } },
+      uniforms: { ink: { value: colour('outline') }, dpr: { value: dpr }, zoom: { value: 1 }, strength: { value: 1 } },
       vertexShader: `attribute float size; attribute vec3 tint; varying vec3 vTint; varying float vR; uniform float dpr, zoom;
         void main(){ vTint=tint; float up=(modelMatrix*vec4(position,1.)).z*cameraPosition.z-1.; float edge=smoothstep(0.,.12,up); vR=size*zoom*dpr*(.45+.55*edge); gl_PointSize=2.*vR+4.*dpr; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); if(size<=0.||up<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
-      fragmentShader: `uniform vec3 ink; uniform float dpr; varying vec3 vTint; varying float vR;
+      fragmentShader: `uniform vec3 ink; uniform float dpr, strength; varying vec3 vTint; varying float vR;
         void main(){ vec2 p=(gl_PointCoord-.5)*(2.*vR+4.*dpr);
           float d=length(p)-vR;
           float a=1.-smoothstep(.0,1.,d-1.5*dpr); if(a<.01) discard;
-          gl_FragColor=vec4(mix(vTint,ink,smoothstep(-.6,.6,d)),a);
+          gl_FragColor=vec4(mix(vTint,ink,smoothstep(-.6,.6,d)),a*strength);
           #include <colorspace_fragment>
         }`,
     });
@@ -151,10 +212,15 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     };
   }
   const quakes = markers(30);
+  const oneDot = new THREE.BufferGeometry();
+  for (const [name, wide] of [['position', 3], ['tint', 3], ['size', 1]]) oneDot.setAttribute(name, new THREE.Float32BufferAttribute(new Array(wide).fill(1), wide));
 
   /* ---------- camera ---------- */
-  let W = 1, H = 1, dirty = true, landing = calm.matches ? null : 0;
-  const LAND_MS = 1900;
+  let W = 1, H = 1, dirty = true;
+  /** The opening: whether the plates have yet to start, how long they have flown (null once they have landed), and how far the rest and late dots have faded in. The rest starts just above 0. */
+  let waiting = true, landing = 0, shown = 0, dotted = 1;
+  let frames = 0, jumped = false, rehearsalDone;
+  const rehearsed = new Promise(done => { rehearsalDone = done; });
   const inset = { left: 0, right: 0, top: 0, bottom: 0 }, insetTo = { ...inset };
   const view = { lat: 18, lon: 150, h: 4 };
   let fly = null, spin = null;
@@ -172,7 +238,6 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   function place() {
     world.quaternion.setFromAxisAngle(X, view.lat * D).multiply(tmpQ.setFromAxisAngle(Y, -view.lon * D));
     world.updateMatrixWorld(true);
-    quakes.mesh.visible = landing === null;
     const h = view.h;
     camera.position.set(0, 0, 1 + h);
     camera.near = Math.max(0.01, h * 0.55);
@@ -181,8 +246,9 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     const [cx, cy] = middle();
     camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
     camera.updateMatrixWorld();
-    sky.set((2 * cx) / W - 1, 1 - (2 * cy) / H, W / H, world.quaternion, calm.matches);
-    glow.set(1 + h, landing === null);
+    sky.set((2 * cx) / W - 1, 1 - (2 * cy) / H, W / H, world.quaternion, calm.matches || jumped);
+    jumped = false;
+    glow.set(1 + h, shown);
     const z = markerZoom();
     quakes.mesh.material.uniforms.zoom.value = z;
   }
@@ -216,6 +282,15 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     const arc = Math.min(homeHeight() * 1.05, Math.max(view.h, h, angle * 2.2));
     fly = { whole: h >= homeHeight() * 0.98, from: { ...view }, lat: clampLat(lat), dLon: wrap(lon - view.lon), h, arc, t: 0, ms: 900 + Math.min(900, angle * 700 + Math.abs(Math.log(h / view.h)) * 220) };
   }
+  /** Faces one place at once, then turns to another while the plates fly in. */
+  function turnTo(from, to) {
+    Object.assign(view, from, { h: homeHeight() });
+    jumped = true;
+    glide = spin = null;
+    fly = { own: true, whole: true, from: { ...view }, lat: clampLat(to.lat), dLon: wrap(to.lon - from.lon), h: view.h, arc: 0, t: 0, ms: LAND_MS };
+  }
+  /** Stops a flight the opening began. */
+  function halt() { if (fly?.own) fly = null; }
   function zoom(factor, x, y) {
     fly = null;
     const before = x != null && ground(x, y);
@@ -239,7 +314,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   }
 
   /* ---------- hands on the globe ---------- */
-  const on = { pick: () => {}, hover: () => {}, frame: () => {} };
+  const on = { pick: () => {}, hover: () => {}, frame: () => {}, act: () => {} };
   const touches = new Map();
   let drag = null;
   const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -269,6 +344,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   }
 
   canvas.addEventListener('pointerdown', e => {
+    on.act();
     canvas.setPointerCapture(e.pointerId);
     const [x, y] = local(e);
     touches.set(e.pointerId, [x, y]);
@@ -319,6 +395,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   canvas.addEventListener('pointerleave', () => { if (!drag) on.hover(null); });
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
+    on.act();
     spin = glide = null;
     const step = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaY;
     zoom(Math.exp(Math.max(-120, Math.min(120, step)) * (e.ctrlKey ? 0.01 : 0.0022)), ...local(e));
@@ -327,6 +404,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   canvas.addEventListener('dblclick', e => { const g = ground(...local(e)); if (g) { const [lat, lon] = toLatLon(g); flyTo(lat, lon, ((view.h * 0.5) / lens()) * RE * free()); } });
   canvas.addEventListener('keydown', e => {
     const step = 46, k = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+    if (k || '+=-_0'.includes(e.key)) on.act();
     if (k) turn(...k);
     else if (e.key === '+' || e.key === '=') zoomBy(0.6);
     else if (e.key === '-' || e.key === '_') zoomBy(1 / 0.6);
@@ -349,6 +427,38 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     asked = true;
     const [cx, cy] = middle();
     detail.want(tilesFor({ lat: view.lat, lon: view.lon, h: view.h, lens: lens(), dpr, box: [inset.left - cx, -cy, W - inset.right - cx, H - cy] }).tiles);
+  }
+
+  /* ---------- the opening: src/opening.js says when ---------- */
+  /** Puts every plate where it is `ms` into its flight: big ones first, small ones click into the gaps. */
+  function setPlates(ms) {
+    pieces.forEach((p, i) => {
+      const wait = 60 + 1000 * (1 - Math.min(1, p.share * 6)) * (0.55 + 0.45 * ((i * 0.618) % 1));
+      const left = 1 - Math.min(1, Math.max(0, (ms - wait) / 780));
+      p.mesh.position.set(...p.centre).multiplyScalar(0.95 * left ** 3);
+    });
+    dirty = true;
+  }
+  function start() {
+    waiting = false;
+    setPlates(0);
+  }
+  /** Shows the finished globe at once. */
+  function show() {
+    waiting = false;
+    landing = null;
+    shown = 1;
+    dirty = true;
+  }
+  /** One frame of whatever is fading in. */
+  function fadeIn(dt) {
+    const step = calm.matches ? 1 : dt / FADE_MS;
+    if (landing === null) for (const m of maps) if (m.worn < 1) {
+      if (!m.worn) hang(m);
+      wear(m, Math.min(1, m.worn + step));
+    }
+    if (shown > 0 && shown < 1) { shown = Math.min(1, shown + step); dirty = true; }
+    if (dotted < 1) { dotted = Math.min(1, dotted + step); dirty = true; }
   }
 
   /* ---------- loop ---------- */
@@ -392,49 +502,54 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
       if (Math.hypot(spin.vx, spin.vy) < 0.01) spin = null;
     }
     for (const k in inset) if (inset[k] !== insetTo[k]) {
-      inset[k] = calm.matches || Math.abs(inset[k] - insetTo[k]) < 0.5 ? insetTo[k] : mix(inset[k], insetTo[k], 1 - Math.exp(-dt / 110));
+      inset[k] = !frames || calm.matches || Math.abs(inset[k] - insetTo[k]) < 0.5 ? insetTo[k] : mix(inset[k], insetTo[k], 1 - Math.exp(-dt / 110));
       dirty = true;
     }
-    if (landing !== null) {
-      landing += dt;
-      // Big plates first, small ones click into the gaps.
-      pieces.forEach((p, i) => {
-        const wait = 60 + 1000 * (1 - Math.min(1, p.share * 6)) * (0.55 + 0.45 * ((i * 0.618) % 1));
-        const left = 1 - Math.min(1, Math.max(0, (landing - wait) / 780));
-        p.mesh.position.set(...p.centre).multiplyScalar(0.95 * left ** 3);
-      });
+    if (landing !== null && !waiting) {
+      setPlates(landing += dt);
       if (landing > LAND_MS) landing = null;
-      dirty = true;
     }
+    fadeIn(dt);
     on.frame(dt, now);
     sharpen(now);
     if (detail.tick(now, dt)) dirty = true;
+    if (++frames === 2) { rehearse(); rehearsalDone(); } // after the sky, so that shows first
     if (!dirty) return;
     dirty = false;
-    place();
+    draw();
     if (adrift()) on.hover(null);
     else if (wheeled && !drag) hover(wheeled);
     wheeled = null;
-    drawLines();
-    renderer.render(scene, camera);
     on.drawn?.(now);
   }
   requestAnimationFrame(loop);
 
   return {
     canvas, on, pieces, quakes, view,
-    dress, flyTo, zoomBy, home, project, pick, ground, light,
+    dress, turnTo, start, show, halt, flyTo, zoomBy, home, project, pick, ground, light,
     /** The plate a place is on, or none when it falls in the gap between two. */
     plateAt: (lat, lon) => pieces.find(p => p.contains(dir(lat, lon))),
     pxPerDegree: () => pxPerRad() * D,
     dotZoom: () => markerZoom(),
     maxTexture: renderer.capabilities.maxTextureSize,
+    /** Until the plates have landed. */
     get landing() { return landing !== null; },
+    /** Whether the opening has something under way: plates in the air, a turn or trip of its own, or dots and lines fading in. Images that fade in late hold nothing up. */
+    get busy() { return (landing !== null && !waiting) || !!fly?.own || (shown > 0 && shown < 1) || dotted < 1; },
+    /** How far names, dots, borders and plate lines have faded in, from 0 to 1. */
+    get shown() { return shown; },
+    /** Fades them in. */
+    finish() { shown = 1e-3; dirty = true; },
+    /** Fades in dots that came after the rest. */
+    fadeDots() { if (!calm.matches) dotted = 0; dirty = true; },
+    /** `flyTo`, for the opening: `halt` stops it. */
+    travel(...to) { flyTo(...to); if (fly) fly.own = true; },
     size: () => ({ W, H, inset: insetTo }),
     setInset(i) {
       const wasHome = view.h > homeHeight() * 0.98;
       Object.assign(insetTo, i);
       if (fly?.whole) fly.h = homeHeight();
+      else if (wasHome && (!frames || calm.matches)) view.h = homeHeight();
       else if (wasHome && !fly) glide = { to: homeHeight() };
       dirty = true;
     },
