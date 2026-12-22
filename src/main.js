@@ -306,7 +306,15 @@ function weekPanel() {
   browse.scrollTop = at;
   refreshCurrent();
 }
-const credits = () => el('p.fine', null, 'Earthquakes: ', el('a', { href: 'https://earthquake.usgs.gov/earthquakes/feed/', target: '_blank', rel: 'noopener' }, 'USGS'), '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Land, borders and places: ', el('a', { href: 'https://www.naturalearthdata.com/', target: '_blank', rel: 'noopener' }, 'Natural Earth'), '. The stars are only a backdrop, not a map of the real sky.');
+const source = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener' }, text);
+// A short form of the README's sources. The sentence about GIBS is word for word what NASA asks for.
+const credits = () => el('p.fine', null,
+  'Earthquakes: ', source('https://earthquake.usgs.gov/earthquakes/feed/', 'USGS'),
+  '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Borders and places: ', source('https://www.naturalearthdata.com/', 'Natural Earth'),
+  '. Photo of the Earth: ', source('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/', 'NASA Earth Observatory'),
+  '. Mountains and trenches: NOAA National Centers for Environmental Information, ', source('https://doi.org/10.25921/fd45-gt74', 'ETOPO 2022'),
+  '. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
+  ', part of NASA\'s Earth Science Data and Information System (ESDIS). The stars are only a backdrop, not a map of the real sky.');
 
 // One pen line for the whole week: background hum, plus a burst for each quake sized by magnitude.
 let wiggle = null;
