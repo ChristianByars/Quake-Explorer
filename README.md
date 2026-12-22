@@ -15,13 +15,13 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 
 | Path | What it does |
 |---|---|
-| `styles.css` | Layout, and every colour on the page, listed by job at the top |
+| `styles.css` | Layout, and every colour on the page but the USGS shaking scale, listed by job at the top |
 | `src/main.js` | The three modes, the detail cards and the live feed |
 | `src/globe.js`, `src/plates.js` | The 3D globe and its 52 plates |
 | `src/surface.js`, `src/sky.js` | How the ground, the glow and the stars behind the globe look |
 | `src/tiles.js`, `src/detail.js` | Which of NASA's map pieces a view needs, and loading them |
 | `src/waves.js`, `src/geo.js` | The science and the maths, without any page code |
-| `src/events.js` | Famous quakes and scenarios |
+| `src/events.js` | Famous quakes, scenarios and the USGS shaking scale |
 | `src/labels.js`, `src/search.js`, `src/timeline.js` | Place names, "Find a place" and the time bar |
 | `data/` | The photo of the Earth, a map of its slopes, trimmed map data, and a saved week for when USGS can't be reached |
 | `tools/build_data.py`, `tools/build_images.py` | Make the map data and the images from the original files. How to run each is at the top of the file |

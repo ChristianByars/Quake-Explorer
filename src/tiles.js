@@ -14,7 +14,7 @@ export const grid = level => [360 / span(level), 180 / span(level)];
 
 export function tileAt(lat, lon, level) {
   const s = span(level);
-  return { level, row: Math.min(180 / s - 1, Math.floor((90 - lat) / s)), col: Math.floor((wrap(lon) + 180) / s) };
+  return { level, row: Math.min(grid(level)[1] - 1, Math.floor((90 - lat) / s)), col: Math.floor((wrap(lon) + 180) / s) };
 }
 
 /** Looks from the camera through points all over the screen. Returns the places they hit, as [lat, lon]. */

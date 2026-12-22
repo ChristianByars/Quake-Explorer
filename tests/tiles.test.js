@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tileAt, tilesFor } from '../src/tiles.js';
+import { grid, tileAt, tilesFor } from '../src/tiles.js';
 
 const D = Math.PI / 180;
 const name = t => `${t.level}/${t.row}/${t.col}`;
+
+test('the grid has as many tiles as NASA lists for each level', () => {
+  assert.deepEqual([4, 5, 6, 7].map(grid), [[20, 10], [40, 20], [80, 40], [160, 80]]);
+});
 
 /** The view on a 1440 by 900 window with no card open: the globe's area is 1104 by 796, seen through a 28 degree lens. */
 const LENS = 796 / 2 / Math.tan(14 * D);
