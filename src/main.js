@@ -307,13 +307,13 @@ function weekPanel() {
   refreshCurrent();
 }
 const source = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener' }, text);
-// A short form of the README's sources. The sentence about GIBS is word for word what NASA asks for.
+// The NASA and NOAA credits are in the words those sources ask for, the same as in the README.
 const credits = () => el('p.fine', null,
   'Earthquakes: ', source('https://earthquake.usgs.gov/earthquakes/feed/', 'USGS'),
   '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Borders and places: ', source('https://www.naturalearthdata.com/', 'Natural Earth'),
-  '. Photo of the Earth: ', source('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/', 'NASA Earth Observatory'),
-  '. Mountains and trenches: NOAA National Centers for Environmental Information, ', source('https://doi.org/10.25921/fd45-gt74', 'ETOPO 2022'),
-  '. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
+  '. Photo of the Earth: Blue Marble: Next Generation, ', source('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/', 'NASA Earth Observatory'),
+  '. Mountains and trenches: NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. NOAA National Centers for Environmental Information. ', source('https://doi.org/10.25921/fd45-gt74', 'DOI: 10.25921/fd45-gt74'),
+  '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
   ', part of NASA\'s Earth Science Data and Information System (ESDIS). The stars are only a backdrop, not a map of the real sky.');
 
 // One pen line for the whole week: background hum, plus a burst for each quake sized by magnitude.
