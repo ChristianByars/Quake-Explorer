@@ -6,6 +6,12 @@ export const PLATE_BASE = 0.972;
 export const LAND_TOP = 1.008;
 const MAX_EDGE = 3; // degrees; longer edges would cut visibly under the curve
 
+// Neighbouring plates get different shades of land, so the pieces show before you lift one.
+const SHADES = { land: 'EU SO PA CA AN TI ON BH', 'land-ochre': 'NA AF AM SU ND AP MS', 'land-clay': 'SA AU IN OK YA AT', 'land-pale': 'AR BU PM NZ AS PS BS MO' };
+const SHADE = new Map(Object.entries(SHADES).flatMap(([name, ids]) => ids.split(' ').map(id => [id, name])));
+/** The colour name for a plate's land. Tiny plates that aren't listed take turns. */
+export const landShade = (id, i) => SHADE.get(id) || Object.keys(SHADES)[i % 4];
+
 function rings(poly) {
   return poly.map(flat => {
     const out = [];

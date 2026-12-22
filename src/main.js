@@ -487,11 +487,18 @@ function modeTime() {
   app.dataset.time = on;
   if (S.mode === 'week' && !S.waves) weekTime();
 }
+/** The stylesheet fades the mode's colours. The time bar is a canvas and the browser's own bar is a tag, so they have to be told. */
+function fade(until) {
+  time.paint();
+  if (performance.now() < until) requestAnimationFrame(() => fade(until));
+  else document.querySelector('meta[name=theme-color]').content = css('backdrop');
+}
 function setMode(m, { quiet } = {}) {
   clearCard();
   dismiss();
   S.playing = false;
-  S.mode = app.dataset.mode = m;
+  S.mode = app.dataset.mode = document.documentElement.dataset.mode = m;
+  fade(performance.now() + 400);
   for (const b of $('modes').children) { const on = b.dataset.mode === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
   if (m === 'famous') globe.quakes.set([...famous].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: fameSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
   else if (m === 'week') plotQuakes();

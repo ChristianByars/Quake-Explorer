@@ -30,7 +30,7 @@ export function createTimeline(root) {
       for (const [to, colour, width] of [[1, ink('panel-line'), 6], [at, ink('ink'), 6]]) {
         g.beginPath(); g.moveTo(3, h / 2); g.lineTo(Math.max(3, x(to) - 3), h / 2); g.strokeStyle = colour; g.lineWidth = width; g.stroke();
       }
-      for (const m of view.marks) { g.beginPath(); g.arc(Math.min(w - 6, Math.max(6, x(m.at))), h / 2, 6, 0, 7); g.fillStyle = m.at <= at + 1e-3 ? ink('shallow') : ink('panel'); g.fill(); g.lineWidth = 2; g.strokeStyle = ink('ink'); g.stroke(); }
+      for (const m of view.marks) { g.beginPath(); g.arc(Math.min(w - 6, Math.max(6, x(m.at))), h / 2, 6, 0, 7); g.fillStyle = m.at <= at + 1e-3 ? ink('go') : ink('panel'); g.fill(); g.lineWidth = 2; g.strokeStyle = ink('ink'); g.stroke(); }
     }
   }
   function layMarks() {

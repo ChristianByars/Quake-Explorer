@@ -1,7 +1,7 @@
 // The 3D globe: drawing, moving around, picking, and slicing the Earth open.
 import * as THREE from 'three';
 import { D, RE, dir, toLatLon, wrap } from './geo.js';
-import { preparePlate, plateGeometry, plateMaterial, PLATE_BASE, LAND_TOP } from './plates.js';
+import { preparePlate, plateGeometry, plateMaterial, landShade, PLATE_BASE, LAND_TOP } from './plates.js';
 import { traceAll, arrivals, reach, head } from './waves.js';
 
 const FOV = 28;
@@ -65,7 +65,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     const wobble = Math.sin(i * 12.9898) * 43758.5453;
     const f = wobble - Math.floor(wobble) - 0.5;
     sea.setHSL(hsl.h + f * 0.035, hsl.s, hsl.l * (1 + f * 0.42));
-    const mesh = new THREE.Mesh(plateGeometry(plate, { sea, seaWall: [colour('seam'), colour('seam-dark'), 1], land: colour('land'), landWall: [colour('coast'), colour('coast'), 0], ice: colour('ice') }), plateMat);
+    const mesh = new THREE.Mesh(plateGeometry(plate, { sea, seaWall: [colour('seam'), colour('seam-dark'), 1], land: colour(landShade(raw.id, i)), landWall: [colour('coast'), colour('coast'), 0], ice: colour('ice') }), plateMat);
     world.add(mesh);
     return { ...plate, contains: plate.contains, mesh, up: 0, target: 0 };
   });
