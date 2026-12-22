@@ -5,7 +5,6 @@ Usage: python3 tools/build_data.py RAW_DIR   (needs shapely)
 
 RAW_DIR holds, unmodified:
   from github.com/nvkelso/natural-earth-vector, geojson/ (public domain)
-    ne_50m_land.geojson
     ne_50m_admin_0_countries.geojson
     ne_50m_admin_0_boundary_lines_land.geojson
     ne_10m_populated_places_simple.geojson
@@ -22,7 +21,7 @@ import math
 import sys
 from pathlib import Path
 
-from shapely.geometry import LineString, MultiPolygon, Polygon, shape
+from shapely.geometry import LineString, Polygon, shape
 from shapely.ops import unary_union
 from shapely.prepared import prep
 from shapely.geometry import Point
@@ -140,7 +139,6 @@ def pack(geom, min_area):
 
 
 def plates(raw):
-    land = [shape(f["geometry"]).buffer(0) for f in load(raw, "ne_50m_land.geojson")]
     by_code = {}
     for f in load(raw, "PB2002_plates.json"):
         entry = by_code.setdefault(f["properties"]["Code"], [f["properties"]["PlateName"], []])
@@ -151,10 +149,6 @@ def plates(raw):
         lon, lat = centre(whole)
         flat = Flat(lon, lat)
         body = flat.geom(whole).buffer(-GAP, join_style="mitre", mitre_limit=2).simplify(0.03)
-        near = prep(whole)
-        pieces = [x.intersection(whole) for x in land if near.intersects(x)]
-        ground = flat.geom(MultiPolygon([q for p in pieces for q in polygons(p)])) if pieces else Polygon()
-        ground = ground.simplify(0.035).buffer(0).intersection(body.buffer(-0.02))
         rows.append(
             {
                 "id": code,
@@ -162,12 +156,10 @@ def plates(raw):
                 "at": [round(lon, 2), round(lat, 2)],
                 "share": round(share(whole), 6),
                 "body": pack(body, 0.02),
-                "land": pack(ground, 0.004),
             }
         )
     write("plates.json", rows)
-    total = lambda k: sum(len(r) // 2 for p in rows for poly in p[k] for r in poly)
-    print(f"  {len(rows)} plates, {total('body')} edge points, {total('land')} coast points")
+    print(f"  {len(rows)} plates, {sum(len(r) // 2 for p in rows for poly in p['body'] for r in poly)} edge points")
 
 
 def borders(raw):

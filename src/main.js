@@ -13,8 +13,6 @@ const TINT = { shallow: 'shallow', middle: 'middle', deep: 'deep' };
 const app = $('app'), cardBox = $('card'), browse = $('browse');
 const phone = matchMedia('(max-width: 860px), (max-height: 480px)');
 
-$('mark').append(...[...'Quake Explorer'].map((c, i) => el('span', { style: `--i:${i}`, 'aria-hidden': 'true' }, c === ' ' ? '\u00a0' : c)));
-
 const get = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
 const [plates, borders, edges, countries] = await Promise.all(['plates.json', 'borders.json', 'boundaries.json', 'countries.json'].map(get)).catch(e => {
   $('fail').hidden = false;
@@ -23,13 +21,17 @@ const [plates, borders, edges, countries] = await Promise.all(['plates.json', 'b
 });
 
 let globe;
-try { globe = createGlobe($('globe'), { plates, borders }); } catch (e) {
+try { globe = createGlobe($('globe'), { plates, borders, phone: phone.matches }); } catch (e) {
   $('fail').hidden = false;
   $('fail').textContent = 'This browser could not start 3D graphics. Turn on hardware acceleration or try another browser.';
   throw e;
 }
+// Phones, and devices that can't take a picture that wide, get half-size copies.
+const small = phone.matches || globe.maxTexture < 5400 ? '-small' : '';
+globe.dress({ photo: `data/earth${small}.jpg`, slopes: `data/slopes${small}.jpg` });
 const labels = createLabels($('labels'), globe, { countries });
 const time = createTimeline($('time'));
+document.fonts.addEventListener('loadingdone', () => { labels.retype(); time.lay(); });
 
 const S = {
   mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0,
@@ -54,7 +56,7 @@ function clearCard() {
 function openCard(kids, { onclose } = {}) {
   const active = document.activeElement, inside = cardBox.contains(active);
   if (!inside) opener = active;
-  cardBox.replaceChildren(el('button.round.close', { type: 'button', 'aria-label': 'Close', onclick: () => dismiss() }, svg('M6 6l12 12M18 6L6 18')), ...kids.flat().filter(Boolean));
+  cardBox.replaceChildren(el('button.icon.close', { type: 'button', 'aria-label': 'Close', onclick: () => dismiss() }, svg('M6 6l12 12M18 6L6 18')), ...kids.flat().filter(Boolean));
   cardBox.hidden = false;
   cardBox.scrollTop = 0;
   app.dataset.card = true;
@@ -101,7 +103,7 @@ function whyHere(lat, lon) {
   const e = G.nearestEdge(edges, lat, lon);
   if (e.km > 250) return [el('p', null, 'Far from any plate edge. Rarer quakes like this happen where old faults inside a plate give way.')];
   const [a, b] = e.pair;
-  const lift = id => el('button.pill', { type: 'button', 'aria-pressed': 'false', onclick: ev => {
+  const lift = id => el('button.choice', { type: 'button', 'aria-pressed': 'false', onclick: ev => {
     const on = ev.currentTarget.getAttribute('aria-pressed') !== 'true';
     for (const x of ev.currentTarget.parentNode.children) x.setAttribute('aria-pressed', 'false');
     ev.currentTarget.setAttribute('aria-pressed', on);
@@ -111,7 +113,7 @@ function whyHere(lat, lon) {
   const where = e.km < 15 ? 'Right on' : `${G.span(e.km)} from`;
   return [
     el('p', null, e.subduction ? `${where} the edge where these two plates meet and one dives under the other. The biggest quakes on Earth happen at edges like this.` : `${where} the edge where these two plates push together, pull apart or slide past each other.`),
-    el('p.pills', { style: 'margin-top:10px' }, lift(a), b && b !== a && lift(b)),
+    el('p.choices', { style: 'margin-top:10px' }, lift(a), b && b !== a && lift(b)),
     el('p.fine', { style: 'margin-top:8px' }, 'Press a plate to lift it.'),
   ];
 }
@@ -163,7 +165,7 @@ function showPlate(p) {
     el('p.title', { style: 'margin-top:4px' }, plateName(p.id)),
     el('p', null, `One of ${plates.length} pieces of the Earth's outer shell on this map. It covers ${share >= 1 ? Math.round(share) + '%' : 'less than 1%'} of the planet.`),
     el('h2', null, 'Its edges this week'), el('p', null, near.length ? `${near.length} earthquake${near.length === 1 ? '' : 's'}, the strongest ${M(Math.max(...near.map(q => q.mag)))}.` : 'No earthquakes of 2.5 or more.'),
-    el('h2', null, 'It touches'), el('p.pills', null, next.map(id => el('button.pill', { type: 'button', onclick: () => { const q = globe.pieces.find(x => x.id === id); globe.flyTo(q.lat, q.lon, Math.max(4500, Math.sqrt(q.share) * 26000)); showPlate(q); } }, plateName(id)))),
+    el('h2', null, 'It touches'), el('p.choices', null, next.map(id => el('button.choice', { type: 'button', onclick: () => { const q = globe.pieces.find(x => x.id === id); globe.flyTo(q.lat, q.lon, Math.max(4500, Math.sqrt(q.share) * 26000)); showPlate(q); } }, plateName(id)))),
   ], { onclose: () => globe.lift(null) });
   clearSelection();
   globe.lift(p.id);
@@ -220,8 +222,8 @@ function watchWaves(ev) {
     el('p.quiet', null, 'The Earth is cut in half through the quake. Drag to tilt it.'),
     el('ol.steps', null, steps.map(s => el('li', null, el('button', { type: 'button', onclick: () => { S.playing = false; scrubWaves((s.t + 1) / end); } }, el('b', null, s.title), el('p', null, s.text))))),
     el('h2', null, 'Speed'),
-    el('div.pills', null, [[1, 'Real time'], [10, '10 times'], [60, '60 times']].map(([v, text]) => el('button.pill', { type: 'button', 'aria-pressed': String(S.speed === v), onclick: e => { S.speed = v; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, text))),
-    el('p.fine', null, 'Wave speeds are simplified from a standard model of the Earth. Rock colours follow the minerals down there: the upper mantle really is mostly green olivine.'),
+    el('div.choices', null, [[1, 'Real time'], [10, '10 times'], [60, '60 times']].map(([v, text]) => el('button.choice', { type: 'button', 'aria-pressed': String(S.speed === v), onclick: e => { S.speed = v; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, text))),
+    el('p.fine', null, 'Wave speeds are simplified from a standard model of the Earth. Colours show how hot each layer is, not what you would see.'),
   ], { onclose: leaveWaves });
   time.show({
     name: 'Time since the quake', marks: steps.map((s, i) => ({ at: s.t / end, text: ['Quake', 'P at core', 'S stops', 'Inner core', 'Far side', 'S shadow'][i] })),
@@ -290,11 +292,11 @@ function plotQuakes() {
 function weekPanel() {
   const n = shown().length, top = S.quakes[0];
   if (!top) { browse.replaceChildren(el('p.lead', null, 'Loading this week\u2019s earthquakes.')); return; }
-  const pick = (min, text) => el('button.pill', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); weekTrace(); } }, text);
+  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); weekTrace(); } }, text);
   const at = browse.scrollTop;
   browse.replaceChildren(
     el('p.lead', null, `${S.quakes.length} earthquakes of 2.5 or more in the past seven days. Drag the globe, then press any dot.`),
-    el('div.pills', { role: 'group', 'aria-label': 'Which quakes to show' }, pick(0, 'All'), pick(4.5, '4.5 and up'), pick(6, '6 and up')),
+    el('div.choices', { role: 'group', 'aria-label': 'Which quakes to show' }, pick(0, 'All'), pick(4.5, '4.5 and up'), pick(6, '6 and up')),
     el('div.key', null, ...[['shallow', 'Shallow, under 70 km'], ['middle', '70 to 300 km down'], ['deep', 'Deeper than 300 km']].map(([k, t]) => el('span', null, el('i', { style: `background:${css(TINT[k])}` }), t))),
     el('h2', null, S.min ? `Strongest of ${n}` : 'Strongest'),
     el('ul.rows', null, shown().slice(0, 12).map(q => { const r = row(q.mag, q.place, `${G.ago(q.time, S.end)}, ${Math.round(q.depth)} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),
@@ -304,7 +306,15 @@ function weekPanel() {
   browse.scrollTop = at;
   refreshCurrent();
 }
-const credits = () => el('p.fine', null, 'Earthquakes: ', el('a', { href: 'https://earthquake.usgs.gov/earthquakes/feed/', target: '_blank', rel: 'noopener' }, 'USGS'), '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Land, borders and places: ', el('a', { href: 'https://www.naturalearthdata.com/', target: '_blank', rel: 'noopener' }, 'Natural Earth'), '.');
+const source = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener' }, text);
+// The NASA and NOAA credits are in the words those sources ask for, the same as in the README.
+const credits = () => el('p.fine', null,
+  'Earthquakes: ', source('https://earthquake.usgs.gov/earthquakes/feed/', 'USGS'),
+  '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Borders and places: ', source('https://www.naturalearthdata.com/', 'Natural Earth'),
+  '. Photo of the Earth: Blue Marble: Next Generation, ', source('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/', 'NASA Earth Observatory'),
+  '. Mountains and trenches: NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. NOAA National Centers for Environmental Information. ', source('https://doi.org/10.25921/fd45-gt74', 'DOI: 10.25921/fd45-gt74'),
+  '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
+  ', part of NASA\'s Earth Science Data and Information System (ESDIS). The stars are only a backdrop, not a map of the real sky.');
 
 // One pen line for the whole week: background hum, plus a burst for each quake sized by magnitude.
 let wiggle = null;
@@ -371,12 +381,12 @@ function showScenario(w) {
   const long = G.distance(...w.tr[0], ...w.tr.at(-1)) / 2, reach = (long + 10 ** ((3.67 + 1.17 * w.M - 3.5) / 3.19)) / 111;
   const hits = CITIES.map(([name, lat, lon]) => ({ name, lat, lon, ...shakeAt(w, lat, lon) })).filter(c => c.mi >= 4 && c.km < 600).sort((a, b) => b.mi - a.mi).map(c => ({ ...c, level: Math.round(c.mi) }));
   globe.flyTo(mid[0], mid[1], w.M >= 8.5 ? 2600 : w.M >= 7.8 ? 1500 : 1100);
-  globe.setFault(w.tr, (lat, lon) => { const { mi } = shakeAt(w, lat, lon); return mi < 3.5 ? null : [shakeColour(mi), Math.min(0.72, (mi - 3.5) * 0.5)]; }, reach);
+  globe.setFault(w.tr, (lat, lon) => { const { mi } = shakeAt(w, lat, lon); return mi < 3.5 ? null : [shakeColour(mi), Math.min(0.82, (mi - 3.5) * 0.9)]; }, reach);
   openCard([
     mag(w.M), el('p.title', null, w.n), el('p', null, w.f),
     wavesButton({ name: w.n + ' (what if)', mag: w.M, lat: w.tr[0][0], lon: w.tr[0][1], depth: w.d, back: () => showScenario(w) }),
     el('h2', null, 'Who would feel it'),
-    el('ul.shake', null, hits.map(c => el('li', null, el('b', { style: `background:${MMIC[c.level]}` }, MMI[c.level][0]), el('span', null, c.name, el('small', null, `${MMI[c.level][1]}. ${c.km < 10 ? 'Next to the fault' : G.span(c.km) + ' from the fault'}.`))))),
+    el('ul.shake', null, hits.map(c => el('li', null, el('b' + (c.level > 9 ? '.deep' : ''), { style: `background:${MMIC[c.level]}` }, MMI[c.level][0]), el('span', null, c.name, el('small', null, `${MMI[c.level][1]}. ${c.km < 10 ? 'Next to the fault' : G.span(c.km) + ' from the fault'}.`))))),
     el('p.fine', null, 'I to X is the Mercalli scale, in the USGS ShakeMap colours. These are rough estimates from magnitude and distance (Bakun and Wentworth, 1997). The formula was fitted to California and leaves out local soil, so do not plan by it.'),
   ], { onclose: () => { S.scenario = null; globe.setFault(null); clearSelection(); modeLabels(); } });
   select(w, null);
@@ -397,7 +407,7 @@ function modeLabels() {
   globe.show(globe.quakes, quakeDots);
   if (S.waves) return;
   if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: fameSize(q.mag), click: () => showQuake(q) })));
-  else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('seam'), click: () => showScenario(w) })));
+  else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('fault'), click: () => showScenario(w) })));
   else if (S.mode === 'week') labels.pin([]);
 }
 /** The time bar is only there when there is time to move through. */
@@ -407,9 +417,10 @@ function modeTime() {
   app.dataset.time = on;
   if (S.mode === 'week' && !S.waves) weekTime();
 }
-/** The stylesheet fades the mode's colours. The time bar is a canvas and the browser's own bar is a tag, so they have to be told. */
+/** The stylesheet fades the mode's colours. The time bar and the sky are drawn, and the browser's own bar is a tag, so they have to be told. */
 function fade(until) {
   time.paint();
+  globe.recolour();
   if (performance.now() < until) requestAnimationFrame(() => fade(until));
   else document.querySelector('meta[name=theme-color]').content = css('backdrop');
 }
@@ -464,7 +475,7 @@ globe.on.hover = (p, x, y) => {
 globe.on.drawn = now => {
   labels.drawn(now);
   if (S.sel?.lat != null && !S.waves) {
-    const p = !globe.landing && globe.project(S.sel.lat, S.sel.lon, 1.015);
+    const p = !globe.landing && globe.project(S.sel.lat, S.sel.lon);
     $('ping').hidden = !p;
     if (p) { $('ping').style.transform = `translate(${p.x}px,${p.y}px)`; $('ping').style.setProperty('--r', `${(S.sel.r * globe.dotZoom() + 6).toFixed(1)}px`); }
   }
