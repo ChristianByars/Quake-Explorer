@@ -1,0 +1,103 @@
+// Names on the globe. Pinned labels win; the rest fill whatever room is left.
+const SEAS = [
+  ['Pacific Ocean', 5, -150], ['Pacific Ocean', 22, 165], ['Atlantic Ocean', 30, -42], ['Atlantic Ocean', -22, -18],
+  ['Indian Ocean', -22, 80], ['Southern Ocean', -61, 110], ['Southern Ocean', -60, -120], ['Arctic Ocean', 84, 0],
+].map(([text, lat, lon]) => ({ text, lat, lon, cls: 'sea', from: 0 }));
+
+export function createLabels(host, globe, { countries }) {
+  const base = [
+    ...SEAS,
+    ...countries.map(([text, lat, lon, z]) => ({ text, lat, lon, cls: 'land', from: z - 0.35 })),
+  ];
+  let cities = [], pinned = [], onFace = [], last = 0, queued = 0;
+  const live = new Map();
+  const pen = document.createElement('canvas').getContext('2d');
+  const widths = new Map();
+  const width = (text, big) => {
+    const k = text + big;
+    if (!widths.has(k)) { pen.font = big ? '700 15px "Atkinson Hyperlegible Next"' : '500 13px "Atkinson Hyperlegible Next"'; widths.set(k, pen.measureText(text).width); }
+    return widths.get(k);
+  };
+
+  function node(l) {
+    if (live.has(l)) return live.get(l);
+    const n = document.createElement(l.click ? 'button' : 'div');
+    n.className = 'label ' + l.cls;
+    if (l.swatch) { const i = document.createElement('i'); i.style.background = l.swatch; n.append(i); }
+    n.append(l.text);
+    if (l.click) { n.type = 'button'; n.tabIndex = -1; n.addEventListener('click', l.click); }
+    host.append(n);
+    live.set(l, n);
+    return n;
+  }
+  /** Pins hang below their dot, however big it is. */
+  const drop = l => (l.under ? l.under * globe.dotZoom() + 5 : 10);
+  const move = (n, p, l) => { n.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y + (l.cls.startsWith('pin') ? drop(l) : 0)).toFixed(1)}px)`; };
+
+  function choose() {
+    if (globe.landing) return;
+    const { W, H, inset } = globe.size();
+    const box = [inset.left + 6, inset.top + 6, W - inset.right - 6, H - inset.bottom - 6];
+    const zoom = Math.log2((globe.pxPerDegree() * 360) / 256);
+    // Nothing hides under a button.
+    const from = host.getBoundingClientRect();
+    const taken = [...host.parentElement.querySelectorAll('#zoom, #find, #back')].filter(n => n.offsetParent).map(n => { const r = n.getBoundingClientRect(); return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top]; });
+    const keep = new Set(), said = new Set();
+    const tryOne = l => {
+      const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, 1.012, pin ? 0.02 : 0.22);
+      if (!p || (l.cls === 'sea' && said.has(l.text))) return;
+      const w = width(l.text, pin) + (pin ? (l.swatch ? 38 : 24) : 6), h = pin ? 30 : 17;
+      const top = p.y + (pin ? drop(l) : -h / 2), left = p.x - w / 2;
+      const r = [left, top, left + w, top + h];
+      // Pale sea names only read against the sea.
+      if (l.cls === 'sea' && !(globe.ground(left - 6, p.y) && globe.ground(left + w + 6, p.y))) return;
+      if (r[0] < box[0] || r[1] < box[1] || r[2] > box[2] || r[3] > box[3]) return;
+      if (taken.some(t => r[0] < t[2] + 4 && r[2] + 4 > t[0] && r[1] < t[3] + 2 && r[3] + 2 > t[1])) return;
+      taken.push(r);
+      if (l.under) { const d = l.under * globe.dotZoom(); taken.push([p.x - d, p.y - d, p.x + d, p.y + d]); }
+      said.add(l.text);
+      keep.add(l);
+      move(node(l), p, l);
+    };
+    pinned.forEach(tryOne);
+    if (!globe.slice.to) {
+      base.forEach(l => zoom >= l.from && tryOne(l));
+      let n = 0;
+      if (zoom > 4.2) for (const c of cities) { if (n > 60) break; if (zoom - 0.9 >= c.from && !pinned.some(p => p.text.startsWith(c.text))) { const k = keep.size; tryOne(c); n += keep.size - k; } }
+    }
+    for (const [l, n] of live) if (!keep.has(l) && !l.at) { n.remove(); live.delete(l); }
+  }
+  function follow() {
+    const { W, inset } = globe.size();
+    let tagged = null;
+    for (const [l, n] of live) {
+      const p = l.at ? l.at() : globe.project(l.lat, l.lon);
+      n.style.visibility = p ? '' : 'hidden';
+      if (!p) continue;
+      if (l.tag) {
+        p.x = Math.min(p.x, W - inset.right - n.offsetWidth - 22);
+        if (tagged && Math.abs(tagged.x - p.x) < 90 && Math.abs(tagged.y - p.y) < 30) p.y = tagged.y + 30;
+        tagged = p;
+      }
+      move(n, p, l);
+    }
+  }
+  function drawn(now) {
+    follow();
+    clearTimeout(queued);
+    if (now - last > 160) { last = now; choose(); }
+    else queued = setTimeout(() => { last = performance.now(); choose(); }, 170);
+  }
+  return {
+    drawn,
+    setCities(rows) { cities = rows.filter(r => r[5] <= 9).map(([text, , lat, lon, , z]) => ({ text, lat, lon, cls: 'city', from: z })).sort((a, b) => a.from - b.from); },
+    pin(list) { pinned = list.map(l => ({ ...l, cls: 'pin ' + (l.cls || '') })); choose(); },
+    /** Labels that sit on the cut face. `at` gives their screen position, or null to hide. */
+    face(list) {
+      for (const l of onFace) { live.get(l)?.remove(); live.delete(l); }
+      onFace = list.map(l => ({ ...l, cls: 'face ' + (l.cls || '') }));
+      onFace.forEach(node);
+      follow();
+    },
+  };
+}
