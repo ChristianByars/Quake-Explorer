@@ -43,11 +43,6 @@ test('energy grows about 32 times per magnitude', () => {
   near(g.energyTons(6), 15080, 10);
 });
 
-test('feltRadius is where intensity falls to 3, and 0 when too deep', () => {
-  near(g.intensity(6, g.feltRadius(6, 20), 20), 3, 1e-9);
-  assert.equal(g.feltRadius(2.5, 600), 0);
-});
-
 test('size words change exactly on the USGS class edges', () => {
   assert.deepEqual([3.9, 4, 5, 6, 7, 7.9, 8].map(g.sizeWord), ['Minor', 'Light', 'Moderate', 'Strong', 'Major', 'Major', 'Great']);
   assert.deepEqual([69, 70, 299, 300].map(g.depthBand), ['shallow', 'middle', 'middle', 'deep']);

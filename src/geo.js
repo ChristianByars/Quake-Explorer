@@ -50,17 +50,6 @@ export function nearestEdge(edges, lat, lon) {
 export const energyTons = M => 10 ** (1.5 * M + 4.8) / 4.184e9;
 export const HIROSHIMA_TONS = 15000;
 
-/** Mercalli intensity from magnitude, distance and depth (Bakun and Wentworth 1997). */
-export function intensity(M, km, depth) {
-  return Math.min(10, 3.67 + 1.17 * M - 3.19 * Math.log10(Math.max(1, Math.hypot(km, depth))));
-}
-
-/** How far away people would just notice it (intensity 3), in km. */
-export function feltRadius(M, depth) {
-  const r = 10 ** ((3.67 + 1.17 * M - 3) / 3.19);
-  return r > depth ? Math.sqrt(r * r - depth * depth) : 0;
-}
-
 /** USGS magnitude classes. */
 export function sizeWord(M) {
   return M >= 8 ? 'Great' : M >= 7 ? 'Major' : M >= 6 ? 'Strong' : M >= 5 ? 'Moderate' : M >= 4 ? 'Light' : 'Minor';

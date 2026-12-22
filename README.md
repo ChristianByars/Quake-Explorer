@@ -28,7 +28,6 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 
 ## Good to know
 
-- Shaking is simplified for teaching. Don't use it to judge real hazards.
 - Mountains and trenches are lit to look steeper than they are, and the stars are only a backdrop, not a map of the real sky.
 - The facts in `src/events.js` were checked on 2026-12-21 against the USGS catalogue, NOAA and national agencies. Death tolls differ between sources.
 
@@ -40,4 +39,3 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 - Photo of the Earth: [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/). Blue Marble: Next Generation was produced by Reto Stöckli, NASA Earth Observatory (NASA Goddard Space Flight Center). This is August 2004, with topography and bathymetry. Changed here: a few columns at 180° in the far north are blended over, and phones get a half-size copy.
 - Sharper map pieces: We acknowledge the use of imagery provided by services from NASA's [Global Imagery Browse Services (GIBS)](https://nasa-gibs.github.io/gibs-api-docs/), part of NASA's Earth Science Data and Information System (ESDIS).
 - Mountains and trenches: NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. NOAA National Centers for Environmental Information. [DOI: 10.25921/fd45-gt74](https://doi.org/10.25921/fd45-gt74). Accessed December 21, 2026. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Changed here: the 60 arc-second version, turned into a map of slopes. Not to be used for navigation.
-- Shaking: Bakun and Wentworth (1997)

@@ -119,15 +119,9 @@ function energyText(m) {
   const t = G.energyTons(m), bombs = t / G.HIROSHIMA_TONS;
   return `It let go as much energy as ${G.big(t)} tons of TNT${bombs >= 2 ? `, or ${G.big(bombs)} Hiroshima bombs` : ''}.`;
 }
-function feltText(m, d) {
-  const km = G.feltRadius(m, d);
-  return km > 5 ? `People could have noticed it up to about ${G.span(km)} away. That is the yellow circle on the globe.` : 'Too small or too deep for most people to notice.';
-}
 
 function select(item, at) {
   S.sel = item && { item, ...at };
-  globe.setFelt(at && at.felt ? [at.lat, at.lon] : null, at?.felt || 0);
-  globe.feltRing(!!at?.felt);
   $('ping').hidden = !item;
   globe.lift(null);
   globe.redraw();
@@ -137,18 +131,19 @@ function refreshCurrent() { for (const b of browse.querySelectorAll('.rows butto
 
 function showQuake(q, { fly = true } = {}) {
   clearCard();
-  const felt = G.feltRadius(q.mag, q.depth), tint = TINT[G.depthBand(q.depth)];
-  if (fly) globe.flyTo(q.lat, q.lon, Math.max(3200, Math.min(9000, felt * 5)));
+  const tint = TINT[G.depthBand(q.depth)];
+  // The bigger the quake, the wider the view.
+  if (fly) globe.flyTo(q.lat, q.lon, Math.max(3200, Math.min(9000, 3200 + (q.mag - 7) * 4000)));
   openCard([
     mag(q.mag), el('p.title', null, q.place),
     el('p.quiet', null, q.famous ? q.date : `${when(q.time)}, your time`),
     q.text && el('p', { style: 'margin-top:12px' }, q.text),
     el('h2', null, 'How deep'), ruler(q.depth, tint), el('p', null, depthText(q.depth)),
-    el('h2', null, `How strong: ${G.sizeWord(q.mag).toLowerCase()}`), el('p', null, energyText(q.mag)), el('p', { style: 'margin-top:8px' }, feltText(q.mag, q.depth)),
+    el('h2', null, `How strong: ${G.sizeWord(q.mag).toLowerCase()}`), el('p', null, energyText(q.mag)),
     el('h2', null, 'Why here'), ...whyHere(q.lat, q.lon),
     /^https:\/\//.test(q.url || '') && el('p', { style: 'margin-top:20px' }, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'Read the USGS report')),
   ], { onclose: clearSelection });
-  select(q, { lat: q.lat, lon: q.lon, felt, r: q.famous ? fameSize(q.mag) : dotSize(q.mag) });
+  select(q, { lat: q.lat, lon: q.lon, r: q.famous ? fameSize(q.mag) : dotSize(q.mag) });
   refreshCurrent();
 }
 function showPlate(p) {
