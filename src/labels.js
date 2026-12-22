@@ -7,7 +7,7 @@ const SEAS = [
 ].map(([text, lat, lon]) => ({ text, lat, lon, cls: 'sea', from: 0 }));
 
 /** Weight and size of each kind of name, as in styles.css. */
-const TYPE = { land: '700 13px ', city: '500 13px ', sea: '500 14.5px ', pin: '600 15px ' };
+const TYPE = { land: '600 13px ', city: '500 13px ', sea: '500 14.5px ', pin: '500 15px ' };
 
 const PIN = 30; // pixels: how tall a pin is, as in styles.css
 const REACH = 8; // pixels: how far above and below itself a pin can be pressed, as in styles.css
@@ -49,16 +49,16 @@ export function createLabels(host, globe, { countries }) {
     const { W, H, inset } = globe.size();
     const box = [inset.left + 6, inset.top + 6, W - inset.right - 6, H - inset.bottom - 6];
     const zoom = Math.log2((globe.pxPerDegree() * 360) / 256);
-    // Nothing hides under a button.
+    // Nothing hides under a button or the colour key.
     const from = host.getBoundingClientRect();
-    const taken = [...host.parentElement.querySelectorAll('#zoom, #find')].filter(n => n.offsetParent).map(n => { const r = n.getBoundingClientRect(); return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top]; });
+    const taken = [...document.querySelectorAll('#zoom, #find, #key')].filter(n => n.offsetParent).map(n => { const r = n.getBoundingClientRect(); return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top]; });
     const keep = new Set(), said = new Set();
     // Nor does a name cover another pin's dot.
     const dots = pinned.filter(l => l.under).flatMap(l => { const p = globe.project(l.lat, l.lon), d = l.under * globe.dotZoom(); return p ? [{ l, x: p.x, y: p.y, d }] : []; });
     const tryOne = l => {
       const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, pin ? 0.02 : 0.22);
       if (!p || (l.cls === 'sea' && said.has(l.text))) return;
-      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? 25 : 6), h = pin ? PIN : 17, left = p.x - w / 2;
+      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? 24 : 6), h = pin ? PIN : 17, left = p.x - w / 2;
       // A sea's name must not hang over the edge of the globe.
       if (l.cls === 'sea' && !(globe.ground(left - 6, p.y) && globe.ground(left + w + 6, p.y))) return;
       const reach = pin ? REACH : 2;

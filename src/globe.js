@@ -55,7 +55,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     return { ...plate, mesh, strip };
   });
   const { geometry: ribbon, lines } = seamGeometry(pieces, edges);
-  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'))), lit = new THREE.Mesh(ribbon, seamMaterial(colour('accent')));
+  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'))), lit = new THREE.Mesh(ribbon, seamMaterial(colour('lit')));
   seams.renderOrder = 1;
   lit.renderOrder = 2;
   world.add(seams, lit);
@@ -226,7 +226,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   let fly = null, spin = null;
   const lens = () => H / 2 / Math.tan((FOV / 2) * D);
   const free = (i = insetTo) => Math.min(W - i.left - i.right, H - i.top - i.bottom);
-  /** Where the globe's middle belongs on screen, clear of the card and the search box. */
+  /** Where the globe's middle belongs on screen, clear of the search box on a phone. */
   const middle = () => [(inset.left + W - inset.right) / 2, (inset.top + H - inset.bottom) / 2];
   const homeHeight = () => Math.sqrt(1 + (lens() / (free() * 0.46)) ** 2) - 1;
   const pxPerRad = () => lens() / view.h;
@@ -554,8 +554,6 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
       dirty = true;
     },
     redraw() { dirty = true; },
-    /** Picks up the mode's colours from the stylesheet. */
-    recolour() { sky.recolour(); dirty = true; },
     world, scene, detail,
   };
 }

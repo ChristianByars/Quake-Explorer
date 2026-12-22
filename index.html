@@ -1,47 +1,50 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="week">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quake Explorer</title>
 <meta name="description" content="A globe of this week's earthquakes. See where they struck, and look back at famous quakes.">
-<meta name="theme-color" content="#04101c">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230f62ad'/%3E%3Cpath d='M3 17h7l3-9 5 17 4-12 2 4h5' fill='none' stroke='%23ffc94d' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#04090f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14.5' fill='%2317222e' stroke='%23a3b0bd'/%3E%3Cpath d='M3 17h7l3-9 5 17 4-12 2 4h5' fill='none' stroke='%23e8edf2' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=National+Park:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
 <script type="module" src="src/main.js"></script>
 </head>
 <body>
-<div id="app" data-mode="week">
+<div id="app">
   <main id="stage">
     <div id="globe"></div>
     <div id="labels"></div>
     <div id="ping" hidden></div>
     <div id="line-tip" class="tip" hidden></div>
     <div id="tip" class="tip" hidden></div>
-    <form id="find" role="search" autocomplete="off">
-      <input id="find-text" type="search" placeholder="Find a place" aria-label="Find a place" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list">
-      <button type="button" id="near" class="solid">Near me</button>
-      <ul id="find-list" role="listbox" hidden></ul>
-    </form>
     <div id="zoom" role="group" aria-label="Zoom">
       <button type="button" class="icon" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" class="icon" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <button type="button" class="icon" id="zoom-home" aria-label="See the whole Earth"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M4.5 12h15M12 4.5c-5 5-5 10 0 15M12 4.5c5 5 5 10 0 15"/></svg></button>
     </div>
+    <div id="key"></div>
     <p id="fail" hidden></p>
   </main>
   <div id="sheet">
     <button type="button" id="grip" aria-label="Show more" aria-expanded="false"></button>
     <h1 id="mark">Quake Explorer</h1>
+    <form id="find" role="search" autocomplete="off">
+      <div class="box">
+        <input id="find-text" type="search" enterkeyhint="search" placeholder="Search" aria-label="Search earthquakes by place">
+        <button type="button" id="find-clear" aria-label="Empty the search box" hidden><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+      </div>
+      <button type="button" id="near" class="solid">Near me</button>
+    </form>
     <div id="modes" role="tablist" aria-label="What to explore">
       <button type="button" role="tab" data-mode="week" aria-controls="browse">This week</button>
       <button type="button" role="tab" data-mode="famous" aria-controls="browse">Famous quakes</button>
     </div>
-    <section id="browse" role="tabpanel" aria-live="off"></section>
+    <section id="browse" role="tabpanel" aria-label="Earthquakes" tabindex="-1"></section>
     <aside id="card" aria-label="Details" tabindex="-1" hidden></aside>
   </div>
   <div id="time">
@@ -49,6 +52,7 @@
     <div class="track"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" value="1000"><div class="days" aria-hidden="true"></div></div>
     <output></output>
   </div>
+  <p id="said" class="sr" role="status"></p>
 </div>
 </body>
 </html>

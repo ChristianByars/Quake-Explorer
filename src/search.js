@@ -1,65 +1,47 @@
-// "Find a place": type a city or country, or use your own location.
-import { $, el } from './dom.js';
+// The search box and the "Near me" button beside it. What a search finds is up to src/results.js.
+import { $ } from './dom.js';
 
-const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const PAUSE = 500; // ms without typing before the globe turns
 
-/** Ranks places: whole-name starts first, then word starts, bigger places first. */
-export function match(places, text, limit = 7) {
-  const q = plain(text.trim());
-  if (!q) return [];
-  const first = [], later = [];
-  for (const p of places) {
-    const k = (p.key ??= plain(p.name));
-    if (k.startsWith(q)) first.push(p);
-    else if (first.length < limit && k.includes(' ' + q)) later.push(p);
-    if (first.length >= limit * 3) break;
+/**
+ * - `onText(text)`: the text changed
+ * - `onPause()`: and then rested for a moment
+ * - `onNear(place)` and `onRefused()`: what came of "Near me"
+ */
+export function createSearch({ onText, onPause, onNear, onRefused }) {
+  const box = $('find-text'), wipe = $('find-clear'), near = $('near');
+  let text = '', timer = 0;
+
+  const settle = () => { clearTimeout(timer); timer = 0; };
+  function changed() {
+    wipe.hidden = !box.value;
+    if (box.value.trim() === text) return;
+    text = box.value.trim();
+    settle();
+    onText(text);
+    if (text) timer = setTimeout(() => { settle(); onPause(); }, PAUSE);
   }
-  first.sort((a, b) => (b.key === q) - (a.key === q));
-  return [...first, ...later].slice(0, limit);
-}
-
-export function createSearch({ countries, loadCities, onPlace, onError }) {
-  const form = $('find'), box = $('find-text'), list = $('find-list'), near = $('near');
-  let places = countries.map(([name, lat, lon]) => ({ name, lat, lon, country: true }));
-  let found = [], active = 0, loaded = null;
-
-  const load = () => (loaded ??= loadCities().then(rows => {
-    places = [...places, ...rows.map(([name, where, lat, lon]) => ({ name, where, lat, lon }))];
-    draw();
-  }).catch(() => { loaded = null; }));
-
-  function draw() {
-    found = match(places, box.value);
-    active = Math.min(active, Math.max(0, found.length - 1));
-    const typed = box.value.trim().length > 0;
-    list.textContent = '';
-    found.forEach((p, i) => list.append(el('li', { role: 'option', id: 'find-' + i, 'aria-selected': String(i === active), onpointerdown: e => { e.preventDefault(); choose(p); } }, p.name, el('small', null, p.country ? 'Country' : p.where))));
-    if (typed && !found.length) list.append(el('li', null, 'No match. Try a nearby city.'));
-    list.hidden = !typed || document.activeElement !== box;
-    box.setAttribute('aria-expanded', String(!list.hidden));
-    if (found.length) box.setAttribute('aria-activedescendant', 'find-' + active);
-    else box.removeAttribute('aria-activedescendant');
-  }
-  function choose(p) {
-    if (!p) return;
+  function clear() {
     box.value = '';
-    box.blur();
-    draw();
-    onPlace(p);
+    changed();
   }
-  box.addEventListener('focus', () => { load(); draw(); });
-  box.addEventListener('blur', () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); });
-  box.addEventListener('input', () => { active = 0; draw(); });
-  box.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (found.length) { active = (active + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length; draw(); } }
-    else if (e.key === 'Escape') { box.value = ''; draw(); box.blur(); }
+  box.addEventListener('input', changed);
+  box.addEventListener('keydown', e => { if (e.key === 'Escape' && box.value) { e.preventDefault(); clear(); } });
+  wipe.addEventListener('click', () => { clear(); box.focus(); });
+  $('find').addEventListener('submit', e => {
+    e.preventDefault();
+    if (timer) { settle(); onPause(); }
+    if (matchMedia('(pointer: coarse)').matches) box.blur(); // puts the keyboard on the screen away
   });
-  form.addEventListener('submit', e => { e.preventDefault(); choose(found[active]); });
   near.addEventListener('click', () => {
-    if (!navigator.geolocation) return onError();
+    if (!navigator.geolocation) return onRefused();
     near.textContent = 'Finding you';
     const done = f => x => { near.textContent = 'Near me'; f(x); };
-    navigator.geolocation.getCurrentPosition(done(p => onPlace({ name: 'Your location', lat: p.coords.latitude, lon: p.coords.longitude })), done(onError), { timeout: 10000, maximumAge: 6e5 });
+    navigator.geolocation.getCurrentPosition(done(p => onNear({ name: 'Your location', lat: p.coords.latitude, lon: p.coords.longitude })), done(onRefused), { timeout: 10000, maximumAge: 6e5 });
   });
-  return { load };
+  return {
+    clear,
+    /** Leaves the globe where it is after all. */
+    settle,
+  };
 }
