@@ -127,7 +127,12 @@ select.choice option { background: var(--field); color: var(--on-field); }
 .key i { box-sizing: content-box; justify-self: center; width: var(--dot); height: var(--dot); border-radius: 50%; border: 2px solid var(--ink); } /* the colour is as wide as on the globe before zooming; the column fits the widest dot and its border */
 #key { position: absolute; right: 22px; bottom: 22px; padding: 9px 13px 10px; border: 2px solid var(--edge); border-radius: var(--corner); background: var(--solid); color: var(--on-solid); pointer-events: none; }
 #key .key { margin: 0; }
-#browse .key { display: none; }
+#browse .key, #browse details { display: none; }
+#key details { margin: 8px -13px -10px; border-top: 1px solid color-mix(in srgb, currentColor 32%, transparent); opacity: 1; pointer-events: auto; }
+#key summary { width: auto; padding: 12px 13px; }
+#key summary:focus-visible { outline-offset: -4px; }
+/* Opens above the key, so the key and the link stay where they are. */
+#key details p { position: absolute; right: -2px; bottom: calc(100% + 8px); width: 400px; max-height: calc(100dvh - var(--bar) - 270px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 14px; border: 2px solid var(--edge); border-radius: var(--corner); background: var(--solid); }
 .fine { font-size: 14px; line-height: 1.45; opacity: .92; margin-top: 22px; }
 .fine + .fine { margin-top: 4px; }
 .fine summary { width: fit-content; padding: 12px 0; cursor: pointer; font-weight: 600; }
@@ -238,6 +243,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #card { flex: 1; padding: 0 18px 28px; animation: none; }
   .back { margin-inline: -18px; padding: 0 10px 2px; }
   #key { display: none; }
+  #browse details { display: block; }
   #browse .key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; }
   #browse .key span { grid-template-columns: auto 1fr; gap: 6px; }
   #app[data-card=true] #sheet { background: var(--card); }

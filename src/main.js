@@ -345,7 +345,7 @@ const credits = () => el('details.fine', null, el('summary', null, 'Sources'), e
   '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
   ', part of NASA\'s Earth Science Data and Information System (ESDIS).'));
 UI.credits = credits();
-$('key').append(key());
+$('key').append(key(), credits()); // on phones, both are in the sheet instead
 browse.append(UI.lead, el('div.tools', null, UI.open, el('div', null, UI.sort)), UI.filters, key(), el('div.count', null, UI.count, UI.clear), UI.near, UI.none, UI.saved, UI.list, UI.live, UI.credits);
 
 /* ================= the time bar ================= */
