@@ -55,7 +55,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     return { ...plate, mesh, strip };
   });
   const { geometry: ribbon, lines } = seamGeometry(pieces, edges);
-  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'))), lit = new THREE.Mesh(ribbon, seamMaterial(colour('accent')));
+  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'))), lit = new THREE.Mesh(ribbon, seamMaterial(colour('lit')));
   seams.renderOrder = 1;
   lit.renderOrder = 2;
   world.add(seams, lit);
@@ -554,8 +554,6 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
       dirty = true;
     },
     redraw() { dirty = true; },
-    /** Picks up the mode's colours from the stylesheet. */
-    recolour() { sky.recolour(); dirty = true; },
     world, scene, detail,
   };
 }

@@ -24,7 +24,7 @@ export function createTimeline(root) {
       g.fillRect(x(from), floor, x(to) - x(from) + THICK, THICK);
       for (const m of list) { const tall = snap(m.tall * floor); g.fillRect(x(m.at), floor - tall, THICK, tall); }
     };
-    draw(chosen, 1, marks.filter(m => m.at > chosen), ink('panel-line'));
+    draw(chosen, 1, marks.filter(m => m.at > chosen), ink('dim'));
     draw(0, chosen, marks.filter(m => m.at <= chosen), ink('ink'));
   }
   function layDays() {
@@ -52,7 +52,6 @@ export function createTimeline(root) {
     marks(list) { marks = list; paint(); },
     set(v, text) { chosen = v; range.value = Math.round(v * 1000); range.setAttribute('aria-valuetext', text); if (now.textContent !== text) now.textContent = text; paint(); },
     playing(on, label = on ? 'Pause' : 'Play') { play.dataset.on = on; play.querySelector('span').textContent = label; },
-    paint,
     /** Places the words under the bar again, for when the font has changed. */
     lay() { if (view) layDays(); },
   };

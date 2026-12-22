@@ -58,7 +58,7 @@ export function createLabels(host, globe, { countries }) {
     const tryOne = l => {
       const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, pin ? 0.02 : 0.22);
       if (!p || (l.cls === 'sea' && said.has(l.text))) return;
-      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? 25 : 6), h = pin ? PIN : 17, left = p.x - w / 2;
+      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? 24 : 6), h = pin ? PIN : 17, left = p.x - w / 2;
       // A sea's name must not hang over the edge of the globe.
       if (l.cls === 'sea' && !(globe.ground(left - 6, p.y) && globe.ground(left + w + 6, p.y))) return;
       const reach = pin ? REACH : 2;

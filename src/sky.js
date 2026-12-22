@@ -76,7 +76,7 @@ export function createSky(renderer, dpr, small, colour) {
         vec3 s=texture2D(band,vec2(atan(d.x,-d.z)/6.283185307+.5,clamp(asin(clamp(d.y,-1.,1.))/${TALL.toFixed(2)}+.5,0.,1.))).rgb;
         float light=s.r*s.r;
         vec3 glow=mix(haze,heart,sqrt(s.b)*.9)*light;
-        vec3 c=space+glow*.36*(1.-.94*s.g)+dirt*s.g*light;
+        vec3 c=space+glow*.17*(1.-.94*s.g)+dirt*s.g*light;
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
         // A trace of grain, or such dark shades would show as steps.
@@ -118,7 +118,6 @@ export function createSky(renderer, dpr, small, colour) {
   return {
     group,
     paint,
-    recolour() { for (const [k, name] of [['space', 'backdrop'], ['haze', 'haze'], ['heart', 'haze-heart']]) back.material.uniforms[k].value.copy(colour(name)); },
     /** Keeps the sky centred on the globe, and lets it take up a little of the globe's turning. `x`, `y`: that centre, from -1 to 1. */
     set(x, y, wide, world, still) {
       if (started && !still) now.premultiply(step.copy(was).invert().premultiply(world).slerp(none, 1 - FOLLOW)).normalize();

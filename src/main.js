@@ -1,5 +1,5 @@
 import * as G from './geo.js';
-import { $, el, css, mag, row } from './dom.js';
+import { $, el, mag, row } from './dom.js';
 import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
 import { createOpening } from './opening.js';
@@ -389,21 +389,13 @@ function modeTime() {
   app.dataset.time = on;
   if (on) weekTime();
 }
-/** The stylesheet fades the mode's colours. The time bar and the sky are drawn, and the browser's own bar is a tag, so they have to be told. */
-function fade(until) {
-  time.paint();
-  globe.recolour();
-  if (performance.now() < until) requestAnimationFrame(() => fade(until));
-  else document.querySelector('meta[name=theme-color]').content = css('backdrop');
-}
 function setMode(m, { quiet } = {}) {
   toList();
   select(null);
   hold(null);
   search.settle();
   S.playing = false;
-  S.mode = app.dataset.mode = document.documentElement.dataset.mode = m;
-  fade(performance.now() + 400);
+  S.mode = m;
   for (const b of $('modes').children) { const on = b.dataset.mode === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
   setDots(m === 'famous' ? FAMOUS : S.quakes);
   update();
