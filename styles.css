@@ -48,7 +48,7 @@
   --font: "National Park", system-ui, sans-serif;
   --corner: 4px;
   --side: 336px;
-  --bar: 104px;
+  --bar: 72px;
   --card-w: 380px;
   color-scheme: light;
 }
@@ -165,18 +165,19 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #card .fine { opacity: .8; }
 
 /* ---------- time bar ---------- */
-#time { background: var(--panel); display: grid; grid-template-columns: 48px minmax(0, 1fr) 168px; gap: 30px; align-items: center; padding: 8px 22px 8px; z-index: 4; }
+#time { background: var(--panel); display: grid; grid-template-columns: 48px minmax(0, 1fr) 168px; gap: 30px; align-items: center; padding: 5px 22px; z-index: 4; }
 #play { border: 0; background: var(--go); color: var(--on-go); }
 #play .i-play { fill: currentColor; }
 #play[data-on=true] .i-play, #play:not([data-on=true]) .i-pause { display: none; }
-.track { position: relative; height: 84px; }
-.track canvas { position: absolute; inset: 4px 0 22px; width: 100%; height: 58px; }
-.track input { position: absolute; left: -15px; right: -15px; top: 4px; height: 58px; width: calc(100% + 30px); margin: 0; appearance: none; background: none; cursor: pointer; border-radius: var(--corner); }
-.track input::-webkit-slider-runnable-track { height: 58px; background: none; }
-.track input::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; margin-top: 14px; border-radius: 50%; background: var(--go); border: 3px solid var(--ink); cursor: grab; }
-.track input::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--go); border: 3px solid var(--ink); cursor: grab; }
-.marks { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; font-size: 14px; line-height: 20px; pointer-events: none; }
-.marks span { position: absolute; white-space: nowrap; }
+.track { position: relative; height: 62px; }
+.track canvas { position: absolute; left: -1px; top: 2px; width: calc(100% + 2px); height: 40px; }
+/* The handle's box is wide enough to grab, and hangs over each end by half its width so its middle meets the marks. */
+.track input { position: absolute; left: -15px; top: 0; height: 44px; width: calc(100% + 30px); margin: 0; appearance: none; background: none; cursor: pointer; border-radius: var(--corner); outline-offset: -2px; }
+.track input::-webkit-slider-runnable-track { height: 44px; background: none; }
+.track input::-webkit-slider-thumb { appearance: none; width: 30px; height: 44px; background: linear-gradient(var(--go), var(--go)) center / 6px 40px no-repeat; cursor: grab; }
+.track input::-moz-range-thumb { width: 30px; height: 44px; border: 0; border-radius: 0; background: linear-gradient(var(--go), var(--go)) center / 6px 40px no-repeat; cursor: grab; }
+.days { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; font-size: 14px; line-height: 18px; pointer-events: none; }
+.days span { position: absolute; white-space: nowrap; }
 #time output { font-weight: 700; font-size: 16px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 
 /* ---------- hover: only with a real pointer, or it sticks after a tap ---------- */
@@ -196,11 +197,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------- phones and small tablets: globe on top, one sheet below ---------- */
 @media (max-width: 860px), (max-height: 480px) {
-  :root { --bar: 92px; }
   #app { grid-template: minmax(0, 1fr) var(--bar) var(--peek, 38dvh) / minmax(0, 1fr); transition: grid-template-rows .3s; }
   #app[data-tall=true] { --peek: 66dvh; }
   #stage { grid-area: 1 / 1; }
-  #time { grid-area: 2 / 1; padding: 6px 16px; gap: 14px; grid-template-columns: 48px minmax(0, 1fr); }
+  #time { grid-area: 2 / 1; padding: 5px 16px; gap: 18px; grid-template-columns: 48px minmax(0, 1fr); }
   #time output { position: absolute; left: 12px; translate: 0 -100%; margin-top: -18px; background: var(--panel); padding: 5px 10px; font-size: 15px; align-self: start; }
   #time { position: relative; }
   #sheet { grid-area: 3 / 1; display: flex; flex-direction: column; background: var(--panel); z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
@@ -236,10 +236,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 /* A phone on its side: globe on the left, the sheet as a column on the right. */
 @media (max-height: 480px) and (min-width: 560px) {
-  :root { --bar: 90px; }
   #app, #app[data-tall=true] { grid-template: minmax(0, 1fr) var(--bar) / minmax(0, 1fr) min(44vw, 380px); }
   #sheet { grid-area: 1 / 2 / 3 / 3; padding-top: env(safe-area-inset-top); padding-right: env(safe-area-inset-right); }
-  #time { padding: 2px 14px 2px calc(14px + env(safe-area-inset-left)); }
+  #time { padding: 5px 16px 5px calc(16px + env(safe-area-inset-left)); }
   #grip { display: none; }
   #modes { padding-top: 10px; flex-wrap: wrap; }
   #mark { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

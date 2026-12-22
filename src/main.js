@@ -194,7 +194,7 @@ function plotQuakes() {
 function weekPanel() {
   const n = shown().length, top = S.quakes[0];
   if (!top) { browse.replaceChildren(el('p.lead', null, 'Loading this week\u2019s earthquakes.')); return; }
-  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); weekTrace(); } }, text);
+  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); markWeek(); } }, text);
   const at = browse.scrollTop;
   browse.replaceChildren(
     el('p.lead', null, `${S.quakes.length} earthquakes of 2.5 or more in the past seven days. Drag the globe, then press any dot.`),
@@ -218,32 +218,19 @@ const credits = () => el('p.fine', null,
   '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
   ', part of NASA\'s Earth Science Data and Information System (ESDIS). The stars are only a backdrop, not a map of the real sky.');
 
-// One pen line for the whole week: background hum, plus a burst for each quake sized by magnitude.
-let wiggle = null;
-function weekTrace() { wiggle = null; time.paint(); }
-function drawWiggle(n) {
-  if (wiggle?.length === n + 1) return wiggle;
-  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-  wiggle = Float32Array.from({ length: n + 1 }, (_, i) => (hash(i) - 0.5) * 0.05);
-  for (const q of S.quakes) {
-    if (q.mag < S.min) continue;
-    const x0 = Math.floor(((q.time - S.start) / (S.end - S.start)) * n), amp = Math.min(1, 0.05 * 1.9 ** (q.mag - 2.5)), len = 3 + 2.2 * (q.mag - 2.5) ** 2;
-    for (let d = 0; d < len && x0 + d <= n; d++) if (x0 + d >= 0) wiggle[x0 + d] += amp * Math.exp((-3 * d) / len) * (d % 2 ? -1 : 1) * (0.7 + 0.3 * hash(d + x0));
-  }
-  return wiggle.forEach((v, i) => { wiggle[i] = Math.max(-1, Math.min(1, v)); }), wiggle;
-}
+const markWeek = () => time.marks(G.weekMarks(S.quakes, S.start, S.end, S.min));
 function weekTime() {
   if (!S.end) return;
-  const marks = [], d = new Date(S.start);
+  const days = [], d = new Date(S.start);
   d.setHours(24, 0, 0, 0);
-  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) marks.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }) });
+  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) days.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }) });
   time.show({
-    name: 'Time in the past week', marks, trace: drawWiggle,
+    name: 'Time in the past week', days,
     scrub: v => { S.playing = false; setWeek(v); },
     play: () => { S.playing = !S.playing; if (S.playing && S.week >= 1) S.week = 0; time.playing(S.playing); if (S.playing && !cardBox.hidden) dismiss(); },
   });
   setWeek(S.week);
-  weekTrace();
+  markWeek();
 }
 function setWeek(v) {
   S.week = v;
@@ -360,7 +347,7 @@ function load(feed, live) {
   S.live = live;
   // A refresh must not disturb what someone is looking at.
   if (same) { const q = S.quakes.find(x => x.id === same); if (q) S.sel.item = q; }
-  if (S.mode === 'week') { plotQuakes(); weekPanel(); if (!S.playing) weekTime(); }
+  if (S.mode === 'week') { plotQuakes(); weekPanel(); weekTime(); }
 }
 async function refresh() {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
