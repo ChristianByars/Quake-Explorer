@@ -62,6 +62,26 @@ test('dots are modest: 6 px wide at 2.5, 24 px at 9.5, and never outside that', 
   for (let mag = 0; mag < 10; mag += 0.1) assert.ok(width(mag + 0.1) >= width(mag), `the dot shrinks after ${mag}`);
 });
 
+test('a press finds every dot it lands on, the easiest one to hit first', () => {
+  const names = (dots, x, y, slop = 8) => g.touched(dots, x, y, slop).map(d => d.name);
+  const big = { name: 'big', x: 0, y: 0, r: 9 }, small = { name: 'small', x: 1, y: 0, r: 4 }, under = { name: 'under', x: 1, y: 1, r: 3 };
+  assert.deepEqual(names([big], 2, 0), ['big']);
+  assert.deepEqual(names([big, small], 1, 0), ['small', 'big']);
+  // One that is completely covered is still found.
+  assert.deepEqual(names([big, under, small], 1, 0).sort(), ['big', 'small', 'under']);
+  // Pressing the bare part of a big dot is not pressing the small one on it.
+  assert.deepEqual(names([big, { ...small, x: 5, r: 3 }], 1, 0), ['big']);
+});
+
+test('a press just beside a dot finds it, and what overlaps it there', () => {
+  const at = (name, x) => ({ name, x, y: 0, r: 3 }), names = (dots, x, slop = 8) => g.touched(dots, x, 0, slop).map(d => d.name);
+  assert.deepEqual(names([at('a', 0)], 10), ['a']);
+  assert.deepEqual(names([at('a', 0)], 12), []);
+  assert.deepEqual(names([at('a', 0), at('twin', -1)], 10), ['a', 'twin']);
+  assert.deepEqual(names([at('a', 0), at('far', 20)], 9), ['a']);
+  assert.deepEqual(names([], 0), []);
+});
+
 test('wording: ago, big and span', () => {
   const now = 1e12;
   assert.equal(g.ago(now - 10e3, now), '1 minute ago');

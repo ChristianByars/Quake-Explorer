@@ -82,6 +82,21 @@ export function span(km) {
 /** Half the width of a quake's dot, in pixels before zooming: from 3 at M2.5 up to 12 at M9.5, and held there outside that. */
 export const dotSize = M => 3 + (9 * (Math.max(2.5, Math.min(9.5, M)) - 2.5)) / 7;
 
+/**
+ * The dots a press lands on, the easiest one to hit first. `dots` are [{x, y, r}] in screen pixels. A press up to `slop` pixels
+ * outside a dot still counts, and is then taken as a press on its middle. The others have to be right under it, seen or not.
+ */
+export function touched(dots, x, y, slop) {
+  const gap = (d, at) => Math.hypot(d.x - at.x, d.y - at.y);
+  const press = { x, y };
+  // Inside a dot beats near a dot; a small dot on top of a big one wins.
+  const score = d => { const g = gap(d, press); return g <= d.r ? d.r * 0.5 + g * 0.2 : 40 + g - d.r; };
+  const [first] = dots.filter(d => gap(d, press) <= d.r + slop).sort((a, b) => score(a) - score(b));
+  if (!first) return [];
+  const at = gap(first, press) <= first.r ? press : first;
+  return [first, ...dots.filter(d => d !== first && gap(d, at) <= d.r)];
+}
+
 /** How tall a quake's mark is in the time bar, up to 1. Steeper than the dots, so the strongest quakes stand out, and full height from about M8. */
 const markHeight = M => Math.min(1, (2.7 * 1.58 ** (M - 2.5)) / 34);
 

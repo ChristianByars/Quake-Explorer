@@ -126,6 +126,11 @@ function select(item, at) {
 const clearSelection = () => { select(null); refreshCurrent(); };
 function refreshCurrent() { for (const b of browse.querySelectorAll('.rows button')) b.setAttribute('aria-current', String(!!S.sel && b.item === S.sel.item)); }
 
+function quakeRow(q) {
+  const li = row(q.mag, q.place, `${q.famous ? q.date : G.ago(q.time, S.end)}, ${Math.round(q.depth)} km deep`, () => showQuake(q));
+  li.firstChild.item = q;
+  return li;
+}
 function showQuake(q, { fly = true } = {}) {
   clearCard();
   // The bigger the quake, the wider the view.
@@ -141,6 +146,16 @@ function showQuake(q, { fly = true } = {}) {
   ], { onclose: clearSelection });
   select(q, { lat: q.lat, lon: q.lon, r: G.dotSize(q.mag) });
   refreshCurrent();
+}
+/** Dots that overlap where someone pressed. Some may be covered, so each one gets a row. */
+function showCrowd(quakes) {
+  clearCard();
+  openCard([
+    el('p.title', { style: 'margin-top:4px' }, `${quakes.length} earthquakes here`),
+    el('p', null, 'Their dots overlap. Pick one, or zoom in to spread them out.'),
+    el('ul.rows', { style: 'margin-top:12px' }, [...quakes].sort((a, b) => b.mag - a.mag).map(quakeRow)),
+  ]);
+  clearSelection();
 }
 function showPlate(p) {
   clearCard();
@@ -205,7 +220,7 @@ function weekPanel() {
     el('div.choices', { role: 'group', 'aria-label': 'Which quakes to show' }, pick(0, 'All'), pick(4.5, '4.5 and up'), pick(6, '6 and up')),
     key(),
     el('h2', null, S.min ? `Strongest of ${n}` : 'Strongest'),
-    el('ul.rows', null, shown().slice(0, 12).map(q => { const r = row(q.mag, q.place, `${G.ago(q.time, S.end)}, ${Math.round(q.depth)} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),
+    el('ul.rows', null, shown().slice(0, 12).map(quakeRow)),
     el('p.fine', null, S.live ? `Live from USGS, updated ${new Date(S.end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : `USGS can't be reached right now. This is a saved week ending ${new Date(S.end).toLocaleDateString([], { month: 'short', day: 'numeric' })}. Trying again every few minutes.`),
     credits(),
   );
@@ -249,7 +264,7 @@ function famousPanel() {
   browse.replaceChildren(
     el('p.lead', null, 'Ten quakes that changed what we know. Pick one to see what happened and why it struck there.'),
     key(),
-    el('ul.rows', null, famous.map(q => { const r = row(q.mag, q.place, `${q.date}, ${q.depth} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),
+    el('ul.rows', null, famous.map(quakeRow)),
   );
   refreshCurrent();
 }
@@ -311,14 +326,14 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented
 for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', act);
 globe.on.pick = p => {
   if (!p) return;
-  if (p.type === 'quake') showQuake(p.item);
+  if (p.type === 'quake') p.items.length > 1 ? showCrowd(p.items) : showQuake(p.items[0]);
   else if (p.plate) showPlate(p.plate);
 };
 const tip = $('tip');
 globe.on.hover = (p, x, y) => {
   if (!p || p.type === 'ground') { tip.hidden = true; return; }
-  const q = p.item;
-  tip.replaceChildren(el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end)));
+  const [q] = p.items, more = p.items.length - 1;
+  tip.replaceChildren(el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end)), more ? el('small', null, `and ${more} more here`) : '');
   tip.hidden = false;
   const { W } = globe.size();
   tip.style.transform = `translate(${Math.min(W - tip.offsetWidth - 8, x + 16)}px,${y > 90 ? y - tip.offsetHeight - 12 : y + 20}px)`;

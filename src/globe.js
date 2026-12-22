@@ -1,6 +1,6 @@
 // The 3D globe: drawing, moving around and picking.
 import * as THREE from 'three';
-import { D, RE, dir, toLatLon, wrap } from './geo.js';
+import { D, RE, dir, toLatLon, touched, wrap } from './geo.js';
 import { preparePlate, plateGeometry, stripGeometry, seamGeometry, seamMaterial, PLATE_BASE } from './plates.js';
 import { groundMaterial, emberMaterial, createGlow, loadMap } from './surface.js';
 import { createDetail } from './detail.js';
@@ -230,22 +230,15 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   let drag = null;
   const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
-  /** The thing nearest a point on screen. Small targets get a generous margin. */
+  /** What is at a point on screen: every quake whose dot is there, the easiest one to hit first, or the ground. */
   function pick(x, y, slop) {
-    let best = null, score = Infinity;
-    const z = markerZoom();
+    const z = markerZoom(), dots = [];
     if (quakes.mesh.visible) for (const it of quakes.items) {
-      const r = (it.now ?? it.r) * z;
-      if (r <= 0) continue;
-      const p = project(it.lat, it.lon);
-      if (!p) continue;
-      const d = Math.hypot(p.x - x, p.y - y);
-      if (d > r + slop) continue;
-      // Inside a dot beats near a dot; a small dot on top of a big one wins.
-      const s = d <= r ? r * 0.5 + d * 0.2 : 40 + d - r;
-      if (s < score) { score = s; best = { type: 'quake', item: it.item, x: p.x, y: p.y, r }; }
+      const r = (it.now ?? it.r) * z, p = r > 0 && project(it.lat, it.lon);
+      if (p) dots.push({ x: p.x, y: p.y, r, item: it.item });
     }
-    if (best) return best;
+    const hit = touched(dots, x, y, slop);
+    if (hit.length) return { type: 'quake', items: hit.map(d => d.item) };
     const g = ground(x, y);
     if (!g) return null;
     const [lat, lon] = toLatLon(g);
@@ -263,7 +256,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   canvas.addEventListener('pointermove', e => {
     const [x, y] = local(e);
     if (!drag) {
-      if (e.pointerType === 'mouse') { const p = pick(x, y, 7); canvas.style.cursor = p && p.type !== 'ground' ? 'pointer' : 'grab'; on.hover(p, x, y); }
+      if (e.pointerType === 'mouse') { const p = pick(x, y, 8); canvas.style.cursor = p && p.type !== 'ground' ? 'pointer' : 'grab'; on.hover(p, x, y); }
       return;
     }
     if (!touches.has(e.pointerId)) return;
