@@ -1,6 +1,6 @@
 /* Every colour on the page, by the job it does. Change them here and nowhere else. */
 :root {
-  /* Space behind the globe. index.html repeats the backdrop for the browser's own bar. */
+  /* Space behind the globe. index.html repeats the backdrop for the browser's own bar, and three colours below in the tab icon. */
   --backdrop: #04090f;
   --haze: #5d7ea8;
   --haze-heart: #8fa9c6;
@@ -16,7 +16,7 @@
   --ink: #e8edf2;
   --quiet: #a3b0bd;
   --dim: #6b7885;
-  /* The highlight: what is on, chosen or playing. Yellow, orange and red are for quakes. */
+  /* The highlight: what is on, chosen or playing. Never yellow, orange or red, which mean quakes. */
   --pick: #e8edf2;
   --pick-hover: color-mix(in srgb, var(--pick), white 40%);
   --on-pick: #0a1118;
