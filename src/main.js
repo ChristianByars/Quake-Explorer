@@ -194,7 +194,7 @@ function plotQuakes() {
 function weekPanel() {
   const n = shown().length, top = S.quakes[0];
   if (!top) { browse.replaceChildren(el('p.lead', null, 'Loading this week\u2019s earthquakes.')); return; }
-  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); markWeek(); } }, text);
+  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); drawMarks(); } }, text);
   const at = browse.scrollTop;
   browse.replaceChildren(
     el('p.lead', null, `${S.quakes.length} earthquakes of 2.5 or more in the past seven days. Drag the globe, then press any dot.`),
@@ -218,7 +218,7 @@ const credits = () => el('p.fine', null,
   '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
   ', part of NASA\'s Earth Science Data and Information System (ESDIS). The stars are only a backdrop, not a map of the real sky.');
 
-const markWeek = () => time.marks(G.weekMarks(S.quakes, S.start, S.end, S.min));
+const drawMarks = () => time.marks(G.weekMarks(S.quakes, S.start, S.end, S.min));
 function weekTime() {
   if (!S.end) return;
   const days = [], d = new Date(S.start);
@@ -230,7 +230,7 @@ function weekTime() {
     play: () => { S.playing = !S.playing; if (S.playing && S.week >= 1) S.week = 0; time.playing(S.playing); if (S.playing && !cardBox.hidden) dismiss(); },
   });
   setWeek(S.week);
-  markWeek();
+  drawMarks();
 }
 function setWeek(v) {
   S.week = v;

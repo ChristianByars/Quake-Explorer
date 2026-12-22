@@ -1,6 +1,6 @@
 // The time bar: plays and scrubs through the past week.
 
-const THICK = 2; // pixels: the line, and each mark on it
+const THICK = 2; // pixels: the line, and each mark on it. styles.css makes the canvas this much wider than the week.
 
 export function createTimeline(root) {
   const canvas = root.querySelector('canvas'), range = root.querySelector('input'), play = root.querySelector('button');
@@ -10,14 +10,14 @@ export function createTimeline(root) {
   let view = null, marks = [], chosen = 1;
 
   function paint() {
-    // The canvas is a pixel wider than the week on each side, so the first and last marks are not cut in half.
-    const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth - 2, h = canvas.clientHeight;
+    // The canvas hangs over each end of the week by half a mark, so the first and last are not cut in half.
+    const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth - THICK, h = canvas.clientHeight;
     if (w <= 0) return;
-    const wide = Math.round((w + 2) * dpr), high = Math.round(h * dpr);
+    const wide = Math.round((w + THICK) * dpr), high = Math.round(h * dpr);
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
     const g = canvas.getContext('2d'), snap = n => Math.round(n * dpr) / dpr, floor = h - THICK;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w + 2, h);
+    g.clearRect(0, 0, w + THICK, h);
     const x = at => snap(at * w);
     const draw = (from, to, list, colour) => {
       g.fillStyle = colour;
@@ -31,11 +31,11 @@ export function createTimeline(root) {
     days.textContent = '';
     let edge = -1e9;
     const w = days.clientWidth;
-    for (const m of view.days) {
+    for (const day of view.days) {
       const s = document.createElement('span');
-      s.textContent = m.text;
+      s.textContent = day.text;
       days.append(s);
-      const x = m.at * w + 4;
+      const x = day.at * w + 4;
       if (x < edge + 10) { s.remove(); continue; }
       s.style.left = x + 'px';
       edge = x + s.offsetWidth;
