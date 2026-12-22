@@ -1,8 +1,13 @@
 // Names on the globe. Pinned labels win; the rest fill whatever room is left.
+import { css } from './dom.js';
+
 const SEAS = [
   ['Pacific Ocean', 5, -150], ['Pacific Ocean', 22, 165], ['Atlantic Ocean', 30, -42], ['Atlantic Ocean', -22, -18],
   ['Indian Ocean', -22, 80], ['Southern Ocean', -61, 110], ['Southern Ocean', -60, -120], ['Arctic Ocean', 84, 0],
 ].map(([text, lat, lon]) => ({ text, lat, lon, cls: 'sea', from: 0 }));
+
+/** Weight and size of each kind of name, as in styles.css. */
+const TYPE = { land: '700 13px ', city: '500 13px ', sea: '500 14.5px ', pin: '600 15px ' };
 
 export function createLabels(host, globe, { countries }) {
   const base = [
@@ -13,9 +18,9 @@ export function createLabels(host, globe, { countries }) {
   const live = new Map();
   const pen = document.createElement('canvas').getContext('2d');
   const widths = new Map();
-  const width = (text, big) => {
-    const k = text + big;
-    if (!widths.has(k)) { pen.font = big ? '700 15px "Atkinson Hyperlegible Next"' : '500 13px "Atkinson Hyperlegible Next"'; widths.set(k, pen.measureText(text).width); }
+  const width = (text, kind) => {
+    const k = kind + text;
+    if (!widths.has(k)) { pen.font = TYPE[kind] + css('font'); widths.set(k, pen.measureText(text).width); }
     return widths.get(k);
   };
 
@@ -49,7 +54,7 @@ export function createLabels(host, globe, { countries }) {
     const tryOne = l => {
       const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, pin ? 0.02 : 0.22);
       if (!p || (l.cls === 'sea' && said.has(l.text))) return;
-      const w = width(l.text, pin) + (pin ? (l.swatch ? 38 : 24) : 6), h = pin ? 30 : 17;
+      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? (l.swatch ? 45 : 25) : 6), h = pin ? 30 : 17;
       const top = p.y + (pin ? drop(l) : -h / 2), left = p.x - w / 2;
       const r = [left, top, left + w, top + h];
       // A sea's name must not hang over the edge of the globe.
@@ -99,6 +104,8 @@ export function createLabels(host, globe, { countries }) {
   }
   return {
     drawn,
+    /** Measures every name again. Until a font has loaded, the widths are another font's. */
+    retype() { widths.clear(); choose(); },
     setCities(rows) { cities = rows.filter(r => r[5] <= 9).map(([text, , lat, lon, , z]) => ({ text, lat, lon, cls: 'city', from: z })).sort((a, b) => a.from - b.from); },
     pin(list) { pinned = list.map(l => ({ ...l, cls: 'pin ' + (l.cls || '') })); choose(); },
     /** Labels that sit on the cut face. `at` gives their screen position, or null to hide. */

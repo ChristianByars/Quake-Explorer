@@ -4,6 +4,7 @@ import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
+import { createSwitcher } from './switcher.js'; // temporary: for picking a font and a globe colour
 import { moments } from './waves.js';
 import { PLATE, HIST, CITIES, WHAT, MMI, MMIC } from './events.js';
 
@@ -12,8 +13,6 @@ const DAY = 864e5;
 const TINT = { shallow: 'shallow', middle: 'middle', deep: 'deep' };
 const app = $('app'), cardBox = $('card'), browse = $('browse');
 const phone = matchMedia('(max-width: 860px), (max-height: 480px)');
-
-$('mark').append(...[...'Quake Explorer'].map((c, i) => el('span', { style: `--i:${i}`, 'aria-hidden': 'true' }, c === ' ' ? '\u00a0' : c)));
 
 const get = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
 const [plates, borders, edges, countries] = await Promise.all(['plates.json', 'borders.json', 'boundaries.json', 'countries.json'].map(get)).catch(e => {
@@ -33,6 +32,9 @@ const small = phone.matches || globe.maxTexture < 5400 ? '-small' : '';
 globe.dress({ photo: `data/earth${small}.jpg`, slopes: `data/slopes${small}.jpg` });
 const labels = createLabels($('labels'), globe, { countries });
 const time = createTimeline($('time'));
+const retype = () => { labels.retype(); time.lay(); };
+document.fonts.addEventListener('loadingdone', retype);
+createSwitcher(globe, retype);
 
 const S = {
   mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0,
@@ -57,7 +59,7 @@ function clearCard() {
 function openCard(kids, { onclose } = {}) {
   const active = document.activeElement, inside = cardBox.contains(active);
   if (!inside) opener = active;
-  cardBox.replaceChildren(el('button.round.close', { type: 'button', 'aria-label': 'Close', onclick: () => dismiss() }, svg('M6 6l12 12M18 6L6 18')), ...kids.flat().filter(Boolean));
+  cardBox.replaceChildren(el('button.icon.close', { type: 'button', 'aria-label': 'Close', onclick: () => dismiss() }, svg('M6 6l12 12M18 6L6 18')), ...kids.flat().filter(Boolean));
   cardBox.hidden = false;
   cardBox.scrollTop = 0;
   app.dataset.card = true;
@@ -104,7 +106,7 @@ function whyHere(lat, lon) {
   const e = G.nearestEdge(edges, lat, lon);
   if (e.km > 250) return [el('p', null, 'Far from any plate edge. Rarer quakes like this happen where old faults inside a plate give way.')];
   const [a, b] = e.pair;
-  const lift = id => el('button.pill', { type: 'button', 'aria-pressed': 'false', onclick: ev => {
+  const lift = id => el('button.choice', { type: 'button', 'aria-pressed': 'false', onclick: ev => {
     const on = ev.currentTarget.getAttribute('aria-pressed') !== 'true';
     for (const x of ev.currentTarget.parentNode.children) x.setAttribute('aria-pressed', 'false');
     ev.currentTarget.setAttribute('aria-pressed', on);
@@ -114,7 +116,7 @@ function whyHere(lat, lon) {
   const where = e.km < 15 ? 'Right on' : `${G.span(e.km)} from`;
   return [
     el('p', null, e.subduction ? `${where} the edge where these two plates meet and one dives under the other. The biggest quakes on Earth happen at edges like this.` : `${where} the edge where these two plates push together, pull apart or slide past each other.`),
-    el('p.pills', { style: 'margin-top:10px' }, lift(a), b && b !== a && lift(b)),
+    el('p.choices', { style: 'margin-top:10px' }, lift(a), b && b !== a && lift(b)),
     el('p.fine', { style: 'margin-top:8px' }, 'Press a plate to lift it.'),
   ];
 }
@@ -166,7 +168,7 @@ function showPlate(p) {
     el('p.title', { style: 'margin-top:4px' }, plateName(p.id)),
     el('p', null, `One of ${plates.length} pieces of the Earth's outer shell on this map. It covers ${share >= 1 ? Math.round(share) + '%' : 'less than 1%'} of the planet.`),
     el('h2', null, 'Its edges this week'), el('p', null, near.length ? `${near.length} earthquake${near.length === 1 ? '' : 's'}, the strongest ${M(Math.max(...near.map(q => q.mag)))}.` : 'No earthquakes of 2.5 or more.'),
-    el('h2', null, 'It touches'), el('p.pills', null, next.map(id => el('button.pill', { type: 'button', onclick: () => { const q = globe.pieces.find(x => x.id === id); globe.flyTo(q.lat, q.lon, Math.max(4500, Math.sqrt(q.share) * 26000)); showPlate(q); } }, plateName(id)))),
+    el('h2', null, 'It touches'), el('p.choices', null, next.map(id => el('button.choice', { type: 'button', onclick: () => { const q = globe.pieces.find(x => x.id === id); globe.flyTo(q.lat, q.lon, Math.max(4500, Math.sqrt(q.share) * 26000)); showPlate(q); } }, plateName(id)))),
   ], { onclose: () => globe.lift(null) });
   clearSelection();
   globe.lift(p.id);
@@ -223,7 +225,7 @@ function watchWaves(ev) {
     el('p.quiet', null, 'The Earth is cut in half through the quake. Drag to tilt it.'),
     el('ol.steps', null, steps.map(s => el('li', null, el('button', { type: 'button', onclick: () => { S.playing = false; scrubWaves((s.t + 1) / end); } }, el('b', null, s.title), el('p', null, s.text))))),
     el('h2', null, 'Speed'),
-    el('div.pills', null, [[1, 'Real time'], [10, '10 times'], [60, '60 times']].map(([v, text]) => el('button.pill', { type: 'button', 'aria-pressed': String(S.speed === v), onclick: e => { S.speed = v; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, text))),
+    el('div.choices', null, [[1, 'Real time'], [10, '10 times'], [60, '60 times']].map(([v, text]) => el('button.choice', { type: 'button', 'aria-pressed': String(S.speed === v), onclick: e => { S.speed = v; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, text))),
     el('p.fine', null, 'Wave speeds are simplified from a standard model of the Earth. Colours show how hot each layer is, not what you would see.'),
   ], { onclose: leaveWaves });
   time.show({
@@ -293,11 +295,11 @@ function plotQuakes() {
 function weekPanel() {
   const n = shown().length, top = S.quakes[0];
   if (!top) { browse.replaceChildren(el('p.lead', null, 'Loading this week\u2019s earthquakes.')); return; }
-  const pick = (min, text) => el('button.pill', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); weekTrace(); } }, text);
+  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); weekTrace(); } }, text);
   const at = browse.scrollTop;
   browse.replaceChildren(
     el('p.lead', null, `${S.quakes.length} earthquakes of 2.5 or more in the past seven days. Drag the globe, then press any dot.`),
-    el('div.pills', { role: 'group', 'aria-label': 'Which quakes to show' }, pick(0, 'All'), pick(4.5, '4.5 and up'), pick(6, '6 and up')),
+    el('div.choices', { role: 'group', 'aria-label': 'Which quakes to show' }, pick(0, 'All'), pick(4.5, '4.5 and up'), pick(6, '6 and up')),
     el('div.key', null, ...[['shallow', 'Shallow, under 70 km'], ['middle', '70 to 300 km down'], ['deep', 'Deeper than 300 km']].map(([k, t]) => el('span', null, el('i', { style: `background:${css(TINT[k])}` }), t))),
     el('h2', null, S.min ? `Strongest of ${n}` : 'Strongest'),
     el('ul.rows', null, shown().slice(0, 12).map(q => { const r = row(q.mag, q.place, `${G.ago(q.time, S.end)}, ${Math.round(q.depth)} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),

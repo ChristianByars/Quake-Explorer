@@ -17,8 +17,7 @@ export function el(spec, props, ...kids) {
 
 export const css = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
 
-/** A magnitude whose letters widen and thicken as the quake gets bigger. */
-export const mag = (M, tag = 'span') => el(tag + '.mag', { style: `--m:${Math.min(1, Math.max(0, (M - 2.5) / 7)).toFixed(3)}` }, M.toFixed(1));
+export const mag = (M, tag = 'span') => el(tag + '.mag', null, M.toFixed(1));
 
 export function row(M, title, detail, onclick, current) {
   return el('li', null, el('button', { type: 'button', onclick, 'aria-current': current ? 'true' : null }, mag(M), el('span', null, title, el('small', null, detail))));

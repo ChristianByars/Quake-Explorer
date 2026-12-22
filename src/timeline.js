@@ -1,4 +1,9 @@
 // The time bar. One control for the week and for waves.
+import { el } from './dom.js';
+
+/** Puts running seconds in a box of fixed width, so the words after them stay still in a font whose digits differ in width. */
+const boxSeconds = text => text.split(/(\d\d)(?= s )/).map((t, i) => (i % 2 ? el('span', null, t) : t));
+
 export function createTimeline(root) {
   const canvas = root.querySelector('canvas'), range = root.querySelector('input'), play = root.querySelector('button');
   const now = root.querySelector('output'), marks = root.querySelector('.marks');
@@ -54,8 +59,10 @@ export function createTimeline(root) {
   return {
     /** view: { name, marks: [{at, text}], trace?(width), scrub(v), play() } */
     show(next) { view = next; range.setAttribute('aria-label', next.name); layMarks(); paint(); },
-    set(v, text) { range.value = Math.round(v * 1000); range.setAttribute('aria-valuetext', text); if (now.textContent !== text) now.textContent = text; paint(); },
+    set(v, text) { range.value = Math.round(v * 1000); range.setAttribute('aria-valuetext', text); if (now.textContent !== text) now.replaceChildren(...boxSeconds(text)); paint(); },
     playing(on, label = on ? 'Pause' : 'Play') { play.dataset.on = on; play.querySelector('span').textContent = label; },
     paint,
+    /** Places the words under the bar again, for when the font has changed. */
+    lay() { if (view) layMarks(); },
   };
 }
