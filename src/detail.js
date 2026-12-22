@@ -7,7 +7,7 @@ const SLOTS = 48; // tiles kept: one full view, and as many again from the views
 const FADE = 200; // ms
 const REST = 15e3; // ms without a use before the graphics memory is given back
 const RETRY = 30e3; // ms before a failed tile is asked for again
-const GIVE_UP = 3; // failures in a row that mean NASA can't be reached. Then nothing is asked for a while, twice as long each time.
+const GIVE_UP = 3; // this many different tiles failing, and none arriving, means NASA can't be reached. Then nothing is asked for a while, twice as long each time.
 const [COLS, ROWS] = grid(LAST);
 const name = t => `${t.level}/${t.row}/${t.col}`;
 
@@ -17,8 +17,8 @@ export function createDetail(renderer, calm) {
   const pages = new THREE.DataTexture(cells, COLS, ROWS);
   pages.needsUpdate = true;
   const uniforms = { tiles: { value: null }, pages: { value: pages }, detail: { value: 0 } };
-  const have = new Map(), asked = new Map(), failed = new Map(), arrived = [];
-  let wanted = [], used = 0, stale = false, retryAt = 0, wait = RETRY, misses = 0;
+  const have = new Map(), asked = new Map(), failed = new Map(), misses = new Set(), arrived = [];
+  let wanted = [], used = 0, stale = false, retryAt = 0, wait = RETRY;
 
   function open() {
     const t = new THREE.DataArrayTexture(null, PIXELS, PIXELS, SLOTS);
@@ -54,13 +54,15 @@ export function createDetail(renderer, calm) {
       const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       if (stop.signal.aborted) return image.close();
       arrived.push({ t, key, image });
+      misses.clear(); // NASA is there after all
+      retryAt = 0;
       wait = RETRY;
-      misses = 0;
     } catch {
       if (stop.signal.aborted) return;
       asked.delete(key); // the bundled photo stays; try again later
       failed.set(key, performance.now() + RETRY);
-      if (++misses >= GIVE_UP && performance.now() >= retryAt) { retryAt = performance.now() + wait; wait = Math.min(wait * 2, 6e5); }
+      misses.add(key);
+      if (misses.size >= GIVE_UP && performance.now() >= retryAt) { retryAt = performance.now() + wait; wait = Math.min(wait * 2, 6e5); }
     }
   }
   /** A free place, or the one unused for longest. */
