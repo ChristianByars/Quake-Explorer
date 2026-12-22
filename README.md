@@ -1,6 +1,6 @@
 # Quake Explorer
 
-A globe you can take apart. See this week's earthquakes, watch their waves cross the inside of the Earth, try big quakes on real faults, and replay four famous eruptions.
+A globe you can take apart. See this week's earthquakes, watch their waves cross the inside of the Earth, look back at famous quakes, and try big ones on real faults.
 
 ## Run it
 
@@ -16,18 +16,18 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 | Path | What it does |
 |---|---|
 | `styles.css` | Layout, and every colour on the page, listed by job at the top |
-| `src/main.js` | The four modes, the detail cards and the live feed |
+| `src/main.js` | The three modes, the detail cards and the live feed |
 | `src/globe.js`, `src/plates.js` | The 3D globe and its 52 plates |
-| `src/waves.js`, `src/eruption.js`, `src/geo.js` | The science and the maths, without any page code |
-| `src/events.js` | Famous quakes, scenarios, eruptions and volcanoes |
+| `src/waves.js`, `src/geo.js` | The science and the maths, without any page code |
+| `src/events.js` | Famous quakes and scenarios |
 | `src/labels.js`, `src/search.js`, `src/timeline.js` | Place names, "Find a place" and the time bar |
 | `data/` | Trimmed map data, and a saved week for when USGS can't be reached |
 | `tools/build_data.py` | Makes the map data from the original files. How to run it is at the top of the file |
 
 ## Good to know
 
-- Wave speeds, shaking and ash paths are simplified for teaching. Don't use them to judge real hazards.
-- The facts in `src/events.js` (dates, deaths, plume heights) still need checking against USGS, NASA and Smithsonian pages.
+- Wave speeds and shaking are simplified for teaching. Don't use them to judge real hazards.
+- The facts in `src/events.js` (dates, deaths, sizes) still need checking against USGS pages.
 
 ## Sources
 

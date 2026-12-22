@@ -1,12 +1,11 @@
 import * as G from './geo.js';
 import { $, el, css, mag, row } from './dom.js';
-import { createGlobe, colour } from './globe.js';
+import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
 import { moments } from './waves.js';
-import * as Er from './eruption.js';
-import { VOLC, PLATE, HIST, CITIES, WHAT, MMI, MMIC, ERUPT } from './events.js';
+import { PLATE, HIST, CITIES, WHAT, MMI, MMIC } from './events.js';
 
 const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
 const DAY = 864e5;
@@ -33,9 +32,9 @@ const labels = createLabels($('labels'), globe, { countries });
 const time = createTimeline($('time'));
 
 const S = {
-  mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0, volcanoes: true,
+  mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0,
   sel: null, week: 1, playing: false,
-  waves: null, speed: 60, erupt: null, hours: 0, scenario: null,
+  waves: null, speed: 60, scenario: null,
 };
 const M = (x, d = 1) => 'M' + x.toFixed(d);
 const plateName = code => (PLATE[code] || plates.find(p => p.id === code)?.name || code) + ' plate';
@@ -155,12 +154,6 @@ function showQuake(q, { fly = true } = {}) {
   select(q, { lat: q.lat, lon: q.lon, felt, r: q.famous ? fameSize(q.mag) : dotSize(q.mag) });
   refreshCurrent();
 }
-function showVolcano(v) {
-  clearCard();
-  const [name, where, lat, lon] = v;
-  openCard([el('p.title', { style: 'margin-top:4px' }, name), el('p.quiet', null, `Volcano, ${where}`), el('h2', null, 'Why here'), ...whyHere(lat, lon)], { onclose: clearSelection });
-  select(v, { lat, lon, r: 10 });
-}
 function showPlate(p) {
   clearCard();
   const near = S.quakes.filter(q => { const e = G.nearestEdge(edges, q.lat, q.lon); return e.km < 250 && e.pair.includes(p.id); });
@@ -181,14 +174,12 @@ function showPlace(p) {
   globe.flyTo(p.lat, p.lon, p.country ? 4200 : 2200);
   const near = S.quakes.map(q => ({ q, km: G.distance(p.lat, p.lon, q.lat, q.lon) })).filter(x => x.km <= 500).sort((a, b) => a.km - b.km);
   const edge = G.nearestEdge(edges, p.lat, p.lon);
-  const vol = VOLC.map(v => ({ v, km: G.distance(p.lat, p.lon, v[2], v[3]) })).sort((a, b) => a.km - b.km)[0];
   openCard([
     el('p.title', { style: 'margin-top:4px' }, p.name), p.where && el('p.quiet', null, p.where),
     el('h2', null, 'Earthquakes nearby this week'),
     el('p', null, near.length ? `${near.length} within ${G.span(500)}.` : `None of 2.5 or more within ${G.span(500)}.`),
     near.length > 0 && el('ul.rows', { style: 'margin-top:8px' }, near.slice(0, 6).map(({ q, km }) => row(q.mag, q.place, `${G.span(km)} away, ${G.ago(q.time, S.end)}`, () => showQuake(q)))),
     el('h2', null, 'Nearest plate edge'), el('p', null, `${G.span(edge.km)} away, between the ${edge.pair.map(plateName).join(' and the ')}.`),
-    vol.km < 1500 && [el('h2', null, 'Nearest well-known volcano'), el('p', null, `${vol.v[0]}, ${G.span(vol.km)} away.`)],
   ], { onclose: () => { labels.pin([]); clearSelection(); } });
   labels.pin([{ text: p.name, lat: p.lat, lon: p.lon, under: 14 }]);
   select(p, { lat: p.lat, lon: p.lon, r: 9 });
@@ -254,7 +245,7 @@ function markStep(at) {
   cardBox.querySelectorAll('.steps button').forEach((b, i) => {
     if (i === at) {
       b.setAttribute('aria-current', 'step');
-      const side = cardBox.querySelector('.side'), stuck = side && getComputedStyle(side).position === 'sticky' ? side.offsetHeight + 10 : 60;
+      const stuck = 60; // the close button stays at the top
       if (b.offsetTop + b.offsetHeight > cardBox.scrollTop + cardBox.clientHeight || b.offsetTop < cardBox.scrollTop + stuck) cardBox.scrollTo({ top: b.offsetTop - stuck - 10, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
     else b.removeAttribute('aria-current');
@@ -307,7 +298,6 @@ function weekPanel() {
     el('div.key', null, ...[['shallow', 'Shallow, under 70 km'], ['middle', '70 to 300 km down'], ['deep', 'Deeper than 300 km']].map(([k, t]) => el('span', null, el('i', { style: `background:${css(TINT[k])}` }), t))),
     el('h2', null, S.min ? `Strongest of ${n}` : 'Strongest'),
     el('ul.rows', null, shown().slice(0, 12).map(q => { const r = row(q.mag, q.place, `${G.ago(q.time, S.end)}, ${Math.round(q.depth)} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),
-    el('div.pills', { style: 'margin-top:16px' }, el('button.pill', { type: 'button', 'aria-pressed': String(S.volcanoes), onclick: e => { S.volcanoes = !S.volcanoes; e.currentTarget.setAttribute('aria-pressed', S.volcanoes); globe.show(globe.volcanoes, S.volcanoes); } }, 'Show volcanoes')),
     el('p.fine', null, S.live ? `Live from USGS, updated ${new Date(S.end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : `USGS can't be reached right now. This is a saved week ending ${new Date(S.end).toLocaleDateString([], { month: 'short', day: 'numeric' })}. Trying again every few minutes.`),
     credits(),
   );
@@ -399,90 +389,20 @@ function showScenario(w) {
   refreshCurrent();
 }
 
-/* ================= eruptions ================= */
-function eruptPanel() {
-  browse.replaceChildren(
-    el('p.lead', null, 'Replay an eruption and see how high the ash went and where the wind took it.'),
-    el('ul.rows', null, ERUPT.map(e => {
-      const li = el('li', null, el('button', { type: 'button', onclick: () => showEruption(e) }, el('span.mag', { style: `--m:${(e.plume / 60).toFixed(2)}` }, String(e.plume)), el('span', null, e.n, el('small', null, `${e.y}. Ash ${e.plume} km high.`))));
-      li.firstChild.item = e;
-      return li;
-    })),
-  );
-  refreshCurrent();
-}
-let sideCanvas = null;
-function showEruption(e) {
-  clearCard();
-  S.erupt = e;
-  S.hours = 0;
-  S.playing = true;
-  const near = e.id === 'to' || e.id === 'pi' ? 8500 : 4200;
-  S.look = near;
-  globe.flyTo(e.lat, e.lon, near);
-  sideCanvas = el('canvas', { role: 'img', 'aria-label': `Side view of ${e.n} and its ash column` });
-  openCard([
-    el('div.side', null, el('p.title', { style: 'margin-top:0' }, e.n), el('p.quiet', null, e.y), sideCanvas),
-    el('ol.steps', null, e.steps.map(s => el('li', null, el('button', { type: 'button', onclick: () => { S.playing = false; setErupt(Er.toValue(e, s.t + 1e-4)); } }, el('b', null, s.h), el('p', null, s.x))))),
-    el('h2', null, 'In the end'), el('dl.facts', null, e.tot.flatMap(([a, b]) => [el('dt', null, a), el('dd', null, b)])),
-    el('p.fine', null, 'On the globe the ash is drawn 15 times taller than life so it shows from space. In the side view heights are to scale and the mountain is not. The wind is a straight line, not real weather.'),
-  ], { onclose: endEruption });
-  modeTime();
-  time.show({ name: 'Time since the eruption began', marks: e.steps.map(s => ({ at: Er.toValue(e, s.t), text: Er.whenText(s.t) })), scrub: v => { S.playing = false; setErupt(v); }, play: () => { S.playing = !S.playing; if (S.playing && S.hours >= e.dur - 1e-6) S.hours = 0; time.playing(S.playing); } });
-  select(e, null);
-  $('ping').hidden = true;
-  modeLabels();
-  refreshCurrent();
-  e.at = -1;
-  setErupt(0);
-}
-const cloudTint = { ash: 'ash', amber: 'middle', blue: 'ice' };
-function setErupt(v) {
-  const e = S.erupt, h = (S.hours = Er.toHours(e, v));
-  const t = new Date(e.start + (h + e.tz) * 36e5);
-  time.set(v, `${t.toLocaleString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}, ${e.tzn}`);
-  time.playing(S.playing);
-  globe.setAsh(Er.fillAsh(e, h, colour(cloudTint[e.ash.ck]).toArray(), colour('seam').toArray()), Er.swell(e, h));
-  if (e.wave) {
-    const a = ((e.wave * h) / G.RE / G.D) % 360;
-    globe.ring('air', 'ice', [e.lat, e.lon], a > 180 ? 360 - a : a, 0.95, 1.4);
-    const b = (e.tsunami * h) / G.RE / G.D;
-    globe.ring('sea', 'water', b < 110 ? [e.lat, e.lon] : null, b, 1, 2);
-  }
-  if (S.look) globe.follow(Er.lookAt(e, h, S.look));
-  Er.drawSide(sideCanvas, e, h, css);
-  const k = Er.stepAt(e, h);
-  if (k !== e.at) { e.at = k; markStep(k); }
-}
-function endEruption() {
-  S.erupt = null;
-  S.look = 0;
-  globe.follow(null);
-  S.playing = false;
-  globe.setAsh(null);
-  globe.ring('air', 'ice', null);
-  globe.ring('sea', 'water', null);
-  clearSelection();
-  modeTime();
-  modeLabels();
-}
-
 /* ================= modes ================= */
-const FIRST_VIEW = { famous: [12, -120], whatif: [38, -112], erupt: [18, -165] };
-const PANEL = { week: weekPanel, famous: famousPanel, whatif: whatPanel, erupt: eruptPanel };
+const FIRST_VIEW = { famous: [12, -120], whatif: [38, -112] };
+const PANEL = { week: weekPanel, famous: famousPanel, whatif: whatPanel };
 function modeLabels() {
   const quakeDots = S.mode === 'week' || S.mode === 'famous' || !!S.scenario;
   globe.show(globe.quakes, quakeDots);
-  globe.show(globe.volcanoes, S.mode === 'week' && S.volcanoes);
   if (S.waves) return;
   if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: fameSize(q.mag), click: () => showQuake(q) })));
   else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('seam'), click: () => showScenario(w) })));
-  else if (S.mode === 'erupt') labels.pin(ERUPT.map(e => ({ text: e.n.split(',')[0], lat: e.lat, lon: e.lon, swatch: css('seam'), cls: e === S.erupt ? 'on' : '', click: () => showEruption(e) })));
   else if (S.mode === 'week') labels.pin([]);
 }
 /** The time bar is only there when there is time to move through. */
 function modeTime() {
-  const on = S.mode === 'week' || !!S.waves || !!S.erupt;
+  const on = S.mode === 'week' || !!S.waves;
   $('time').hidden = !on;
   app.dataset.time = on;
   if (S.mode === 'week' && !S.waves) weekTime();
@@ -526,19 +446,17 @@ $('grip').addEventListener('click', () => { const tall = app.dataset.tall !== 't
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement !== $('find-text')) S.waves ? leaveWaves() : dismiss(); });
 
 /* ================= the globe's own controls ================= */
-for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', () => { S.look = 0; act(); });
+for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', act);
 globe.on.pick = p => {
   if (!p) return;
   if (p.type === 'quake') { if (!p.item.city) showQuake(p.item); }
-  else if (p.type === 'volcano') showVolcano(p.item);
-  else if (p.plate && !S.scenario && !S.erupt) showPlate(p.plate);
+  else if (p.plate && !S.scenario) showPlate(p.plate);
 };
 const tip = $('tip');
-globe.on.touch = () => { S.look = 0; }; // they have taken hold of the globe, so stop steering it
 globe.on.hover = (p, x, y) => {
   if (!p || p.type === 'ground') { tip.hidden = true; return; }
   const q = p.item;
-  tip.replaceChildren(...(q.city ? [el('b', null, q.city), el('small', null, `${MMI[q.level][0]}. ${MMI[q.level][1]}`)] : p.type === 'quake' ? [el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end))] : [el('b', null, q[0]), el('small', null, 'Volcano, ' + q[1])]));
+  tip.replaceChildren(...(q.city ? [el('b', null, q.city), el('small', null, `${MMI[q.level][0]}. ${MMI[q.level][1]}`)] : [el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end))]));
   tip.hidden = false;
   const { W } = globe.size();
   tip.style.transform = `translate(${Math.min(W - tip.offsetWidth - 8, x + 16)}px,${y > 90 ? y - tip.offsetHeight - 12 : y + 20}px)`;
@@ -558,10 +476,6 @@ globe.on.frame = dt => {
     const v = Math.min(1, (S.waves.T + (dt / 1000) * S.speed) / S.waves.end);
     if (v >= 1) S.playing = false;
     scrubWaves(v);
-  } else if (S.erupt) {
-    const v = Math.min(1, Er.toValue(S.erupt, S.hours) + dt / 28000);
-    if (v >= 1) S.playing = false;
-    setErupt(v);
   } else if (S.mode === 'week') {
     const v = Math.min(1, S.week + dt / 16000);
     if (v >= 1) S.playing = false;
@@ -597,7 +511,6 @@ async function refresh() {
   } finally { clearTimeout(timer); }
 }
 
-globe.volcanoes.set(VOLC.map(v => ({ lat: v[2], lon: v[3], r: 8.5, tint: 'volcano', item: v })));
 setMode('week', { quiet: true });
 layout();
 await refresh();

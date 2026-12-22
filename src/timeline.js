@@ -1,4 +1,4 @@
-// The time bar. One control for the week, for waves and for eruptions.
+// The time bar. One control for the week and for waves.
 export function createTimeline(root) {
   const canvas = root.querySelector('canvas'), range = root.querySelector('input'), play = root.querySelector('button');
   const now = root.querySelector('output'), marks = root.querySelector('.marks');

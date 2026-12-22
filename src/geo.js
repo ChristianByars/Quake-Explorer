@@ -96,10 +96,3 @@ export function span(km) {
   const r = n => (n >= 100 ? Math.round(n / 10) * 10 : n >= 10 ? Math.round(n) : Math.max(1, Math.round(n)));
   return `${r(km).toLocaleString('en-US')} km (${r(km * 0.6214).toLocaleString('en-US')} miles)`;
 }
-
-/** Where you end up going `km` from a place on a starting bearing, keeping straight ahead (a great circle). */
-export function ahead(lat, lon, bearing, km) {
-  const a = lat * D, b = bearing * D, d = km / RE;
-  const to = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(b));
-  return [to / D, wrap(lon + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(to)) / D)];
-}

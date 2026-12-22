@@ -67,14 +67,3 @@ test('wording: ago, big and span', () => {
   assert.equal(g.big(45.2), '45');
   assert.equal(g.span(647), '650 km (400 miles)');
 });
-
-test('ahead lands exactly as far away as asked, on the right heading', () => {
-  const [lat, lon] = g.ahead(0, 10, 0, (Math.PI / 2) * 6371);
-  near(lat, 90, 1e-6);
-  assert.deepEqual(g.ahead(0, 0, 90, 111.195).map(x => +x.toFixed(3)), [0, 1]);
-  for (const [a, o, b, km] of [[46.2, -122.2, 75, 3000], [-20.5, -175.4, 270, 2400], [63.6, -19.6, 125, 4300], [10, 179.5, 90, 500]]) {
-    const [y, x] = g.ahead(a, o, b, km);
-    near(g.distance(a, o, y, x), km, 0.01);
-    assert.ok(x >= -180 && x < 180, `longitude ${x} is off the map`);
-  }
-});

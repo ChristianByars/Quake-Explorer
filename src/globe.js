@@ -206,7 +206,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   }
 
   /* ---------- markers: always face you, sized in screen pixels ---------- */
-  function markers(shape, order) {
+  function markers(order) {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -216,11 +216,9 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
         void main(){ vTint=tint; float up=(modelMatrix*vec4(position,1.)).z*cameraPosition.z-1.; float edge=smoothstep(0.,.12,up); vR=size*zoom*dpr*(.45+.55*edge); gl_PointSize=2.*vR+4.*dpr; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); if(size<=0.||up<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
       fragmentShader: `uniform vec3 ink; uniform float dpr; varying vec3 vTint; varying float vR;
         void main(){ vec2 p=(gl_PointCoord-.5)*(2.*vR+4.*dpr);
-          ${shape === 'cone'
-            ? 'p.y+=vR*.15; float d=max(abs(p.x)*.86+p.y*-.5-vR*.5, p.y-vR*.62); d=max(d,-(length(p+vec2(0.,vR*1.02))-vR*.34));'
-            : 'float d=length(p)-vR;'}
+          float d=length(p)-vR;
           float a=1.-smoothstep(.0,1.,d-1.2*dpr); if(a<.01) discard;
-          gl_FragColor=vec4(mix(vTint,ink,smoothstep(-.6,.6,d)),a*${shape === 'cone' ? '1.' : '.94'});
+          gl_FragColor=vec4(mix(vTint,ink,smoothstep(-.6,.6,d)),a*.94);
           #include <colorspace_fragment>
         }`,
     });
@@ -250,35 +248,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
       },
     };
   }
-  const volcanoes = markers('cone', 28), quakes = markers('dot', 30);
-
-  /* ---------- ash and gas from eruptions ---------- */
-  const ASH = 1800;
-  const ashGeo = new THREE.BufferGeometry();
-  ashGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ASH * 3), 3));
-  ashGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ASH * 3), 3));
-  const puff = document.createElement('canvas');
-  puff.width = puff.height = 64;
-  {
-    const g = puff.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, '#ffff'); r.addColorStop(0.6, '#fffc'); r.addColorStop(1, '#fff0');
-    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-  }
-  const ash = new THREE.Points(ashGeo, new THREE.PointsMaterial({ size: 0.036, map: new THREE.CanvasTexture(puff), vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, ...clipped }));
-  ash.frustumCulled = false;
-  ash.visible = false;
-  ash.renderOrder = 26;
-  world.add(ash);
-  function setAsh(fill, swell = 1) {
-    ash.visible = !!fill;
-    if (fill) {
-      ash.material.size = 0.036 * swell;
-      ash.material.opacity = 0.8 / swell ** 0.7;
-      fill(ashGeo.attributes.position.array, ashGeo.attributes.color.array, ASH);
-      ashGeo.attributes.position.needsUpdate = ashGeo.attributes.color.needsUpdate = true;
-    }
-    dirty = true;
-  }
+  const quakes = markers(30);
 
   /* ---------- the inside of the Earth ---------- */
   const slice = { k: 0, to: 0, n: null, m: null, yaw: 0, lean: 0, rays: null, T: 0 };
@@ -426,7 +396,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   const LAND_MS = 1900;
   const inset = { left: 0, right: 0, top: 0, bottom: 0 }, insetTo = { ...inset };
   const view = { lat: 18, lon: 150, h: 4 };
-  let fly = null, spin = null, chase = null;
+  let fly = null, spin = null;
   const lens = () => H / 2 / Math.tan((FOV / 2) * D);
   const free = (i = insetTo) => Math.min(W - i.left - i.right, H - i.top - i.bottom);
   const homeHeight = () => Math.sqrt(1 + (lens() / (free() * 0.46)) ** 2) - 1;
@@ -460,7 +430,6 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     } else clip.constant = 2;
     const ready = k < 0.02 && landing === null;
     quakes.mesh.visible = quakes.on !== false && ready;
-    volcanoes.mesh.visible = volcanoes.on !== false && ready;
     const h = height();
     camera.position.set(0, 0, 1 + h);
     camera.near = Math.max(0.01, h * 0.55);
@@ -470,7 +439,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
     camera.updateMatrixWorld();
     const z = markerZoom();
-    quakes.mesh.material.uniforms.zoom.value = volcanoes.mesh.material.uniforms.zoom.value = z;
+    quakes.mesh.material.uniforms.zoom.value = z;
   }
   const markerZoom = () => Math.min(2.1, Math.max(0.8, (homeHeight() / view.h) ** 0.28 * Math.min(1, free() / 620 + 0.25)));
 
@@ -493,13 +462,10 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     return hit && hit.applyQuaternion(world.quaternion.clone().invert()).normalize().toArray();
   }
 
-  /** Keep a moving thing in view until someone takes hold of the globe. */
-  function follow(to) { chase = to && { ...to, h: Math.min(homeHeight(), clampH((lens() * to.km) / RE / free())) }; }
-
   /** Move to a place. `km` is how much ground to show across the free part of the screen. */
   function flyTo(lat, lon, km) {
     const h = Math.min(homeHeight(), km ? clampH((lens() * km) / RE / free()) : view.h);
-    spin = chase = null;
+    spin = null;
     if (slice.to) close();
     const a = V(dir(view.lat, view.lon)), b = V(dir(lat, lon)), angle = a.angleTo(b);
     if (calm.matches) { Object.assign(view, { lat: clampLat(lat), lon, h }); dirty = true; return; }
@@ -508,7 +474,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   }
   function zoom(factor, x, y) {
     if (slice.to) return;
-    fly = chase = null;
+    fly = null;
     const before = x != null && ground(x, y);
     view.h = clampH(view.h * factor);
     if (before) {
@@ -527,11 +493,11 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     if (slice.to) return;
     if (calm.matches) return zoom(factor);
     glide = { to: clampH((glide ? glide.to : view.h) * factor) };
-    fly = chase = null;
+    fly = null;
   }
 
   /* ---------- hands on the globe ---------- */
-  const on = { pick: () => {}, hover: () => {}, frame: () => {}, touch: () => {} };
+  const on = { pick: () => {}, hover: () => {}, frame: () => {} };
   const touches = new Map();
   let drag = null;
   const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -541,19 +507,16 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     if (slice.to) return null;
     let best = null, score = Infinity;
     const z = markerZoom();
-    for (const [type, set, base] of [['quake', quakes, 0], ['volcano', volcanoes, 5]]) {
-      if (!set.mesh.visible) continue;
-      for (const it of set.items) {
-        const r = (it.now ?? it.r) * z;
-        if (r <= 0) continue;
-        const p = project(it.lat, it.lon, 1.015);
-        if (!p) continue;
-        const d = Math.hypot(p.x - x, p.y - y);
-        if (d > r + slop) continue;
-        // Inside a dot beats near a dot; a small dot on top of a big one wins.
-        const s = base + (d <= r ? r * 0.5 + d * 0.2 : 40 + d - r);
-        if (s < score) { score = s; best = { type, item: it.item, x: p.x, y: p.y, r }; }
-      }
+    if (quakes.mesh.visible) for (const it of quakes.items) {
+      const r = (it.now ?? it.r) * z;
+      if (r <= 0) continue;
+      const p = project(it.lat, it.lon, 1.015);
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d > r + slop) continue;
+      // Inside a dot beats near a dot; a small dot on top of a big one wins.
+      const s = d <= r ? r * 0.5 + d * 0.2 : 40 + d - r;
+      if (s < score) { score = s; best = { type: 'quake', item: it.item, x: p.x, y: p.y, r }; }
     }
     if (best) return best;
     const g = ground(x, y);
@@ -566,9 +529,8 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     canvas.setPointerCapture(e.pointerId);
     const [x, y] = local(e);
     touches.set(e.pointerId, [x, y]);
-    fly = spin = glide = chase = null;
+    fly = spin = glide = null;
     drag = { x, y, x0: x, y0: y, moved: false, t: performance.now(), vx: 0, vy: 0, pinch: null };
-    on.touch();
     on.hover(null);
   });
   canvas.addEventListener('pointermove', e => {
@@ -624,17 +586,15 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     spin = glide = null;
     const step = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaY;
     zoom(Math.exp(Math.max(-120, Math.min(120, step)) * (e.ctrlKey ? 0.01 : 0.0022)), ...local(e));
-    on.touch();
   }, { passive: false });
   canvas.addEventListener('dblclick', e => { const g = ground(...local(e)); if (g && !slice.to) { const [lat, lon] = toLatLon(g); flyTo(lat, lon, ((view.h * 0.5) / lens()) * RE * free()); } });
   canvas.addEventListener('keydown', e => {
     const step = 46, k = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
-    if (k) { chase = null; turn(...k); }
+    if (k) turn(...k);
     else if (e.key === '+' || e.key === '=') zoomBy(0.6);
     else if (e.key === '-' || e.key === '_') zoomBy(1 / 0.6);
     else if (e.key === '0') home();
     else return;
-    on.touch();
     e.preventDefault();
   });
   function home() { if (slice.to) return; flyTo(view.lat, view.lon, 1e9); }
@@ -667,15 +627,6 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
       view.h = Math.exp(mix(Math.log(h), Math.log(Math.max(h, fly.arc)), hump));
       if (fly.t >= 1) fly = null;
       dirty = true;
-    }
-    if (chase && !fly) {
-      const t = calm.matches ? 1 : 1 - Math.exp(-dt / 420), dLon = wrap(chase.lon - view.lon), far = Math.abs(dLon) + Math.abs(chase.lat - view.lat) + Math.abs(Math.log(chase.h / view.h)) * 40;
-      if (far > 0.05) {
-        view.lat = mix(view.lat, chase.lat, t);
-        view.lon = wrap(view.lon + dLon * t);
-        view.h *= (chase.h / view.h) ** t;
-        dirty = true;
-      }
     }
     if (glide) {
       view.h *= (glide.to / view.h) ** (1 - Math.exp(-dt / 90));
@@ -724,8 +675,8 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   requestAnimationFrame(loop);
 
   return {
-    canvas, on, pieces, quakes, volcanoes, view, slice,
-    flyTo, follow, zoomBy, home, project, pick, ground, ring, setFelt, setFault, setAsh, openAt, close, setWaveTime, wavePoint, onFace,
+    canvas, on, pieces, quakes, view, slice,
+    flyTo, zoomBy, home, project, pick, ground, ring, setFelt, setFault, openAt, close, setWaveTime, wavePoint, onFace,
     pxPerDegree: () => pxPerRad() * D,
     dotZoom: () => markerZoom(),
     get landing() { return landing !== null; },

@@ -1,7 +1,5 @@
-// Event data carried over from the prototype. Dates, tolls and heights still need
-// checking against USGS, NASA and Smithsonian pages before launch.
-
-export const VOLC=[["Etna","Italy",37.75,14.99],["Vesuvius","Italy",40.82,14.43],["Stromboli","Italy",38.79,15.21],["Kīlauea","Hawaii, USA",19.42,-155.29],["Mauna Loa","Hawaii, USA",19.48,-155.61],["Mount St. Helens","USA",46.2,-122.18],["Mount Rainier","USA",46.85,-121.76],["Yellowstone","USA",44.43,-110.67],["Popocatépetl","Mexico",19.02,-98.62],["Colima","Mexico",19.51,-103.62],["Fuego","Guatemala",14.47,-90.88],["Santa María","Guatemala",14.76,-91.55],["Masaya","Nicaragua",11.98,-86.16],["Arenal","Costa Rica",10.46,-84.7],["Nevado del Ruiz","Colombia",4.89,-75.32],["Cotopaxi","Ecuador",-0.68,-78.44],["Tungurahua","Ecuador",-1.47,-78.44],["Sangay","Ecuador",-2,-78.34],["Villarrica","Chile",-39.42,-71.93],["Ojos del Salado","Chile and Argentina",-27.11,-68.54],["Hekla","Iceland",63.98,-19.7],["Eyjafjallajökull","Iceland",63.63,-19.62],["Grímsvötn","Iceland",64.42,-17.33],["Fagradalsfjall","Iceland",63.9,-22.27],["Erta Ale","Ethiopia",13.6,40.67],["Nyiragongo","DR Congo",-1.52,29.25],["Kilimanjaro","Tanzania",-3.07,37.35],["Ol Doinyo Lengai","Tanzania",-2.76,35.91],["Piton de la Fournaise","Réunion, France",-21.23,55.71],["Mount Cameroon","Cameroon",4.2,9.17],["Teide","Canary Islands, Spain",28.27,-16.64],["Cumbre Vieja","Canary Islands, Spain",28.57,-17.84],["Santorini","Greece",36.4,25.4],["Ararat","Turkey",39.7,44.3],["Damavand","Iran",35.95,52.11],["Fuji","Japan",35.36,138.73],["Sakurajima","Japan",31.58,130.66],["Aso","Japan",32.88,131.1],["Ontake","Japan",35.89,137.48],["Klyuchevskoy","Russia",56.06,160.64],["Shiveluch","Russia",56.65,161.36],["Bezymianny","Russia",55.97,160.59],["Pinatubo","Philippines",15.13,120.35],["Mayon","Philippines",13.26,123.69],["Taal","Philippines",14,120.99],["Krakatau","Indonesia",-6.1,105.42],["Merapi","Indonesia",-7.54,110.45],["Tambora","Indonesia",-8.25,118],["Toba","Indonesia",2.68,98.88],["Agung","Indonesia",-8.34,115.51],["Semeru","Indonesia",-8.11,112.92],["Sinabung","Indonesia",3.17,98.39],["Ruapehu","New Zealand",-39.28,175.57],["Whakaari / White Island","New Zealand",-37.52,177.18],["Taupō","New Zealand",-38.82,176],["Hunga Tonga–Hunga Haʻapai","Tonga",-20.55,-175.39],["Erebus","Antarctica",-77.53,167.15],["Redoubt","Alaska, USA",60.49,-152.74],["Augustine","Alaska, USA",59.36,-153.43],["Novarupta","Alaska, USA",58.27,-155.16],["Mount Pelée","Martinique, France",14.81,-61.17],["Soufrière Hills","Montserrat, UK",16.72,-62.18]];
+// Event data carried over from the prototype. Dates and tolls still need
+// checking against USGS pages before launch.
 
 export const PLATE={AF:"African",AN:"Antarctic",SO:"Somali",IN:"Indian",AU:"Australian",EU:"Eurasian",NA:"North American",SA:"South American",NZ:"Nazca",PA:"Pacific",CO:"Cocos",CA:"Caribbean",AR:"Arabian",PS:"Philippine Sea",JF:"Juan de Fuca",SC:"Scotia",OK:"Okhotsk",AM:"Amur",YA:"Yangtze",SU:"Sunda",ON:"Okinawa",MA:"Mariana",BS:"Banda Sea",BH:"Bird's Head",MS:"Molucca Sea",TI:"Timor",CL:"Caroline",NB:"North Bismarck",SB:"South Bismarck",SS:"Solomon Sea",MN:"Manus",WL:"Woodlark",NH:"New Hebrides",CR:"Conway Reef",BR:"Balmoral Reef",FT:"Futuna",NI:"Niuafo'ou",TO:"Tonga",KE:"Kermadec",AP:"Altiplano",ND:"North Andes",PM:"Panama",RI:"Rivera",GP:"Galápagos",EA:"Easter",JZ:"Juan Fernández",SW:"South Sandwich",SL:"Shetland",AT:"Anatolian",AS:"Aegean Sea",BU:"Burma",MO:"Maoke"};
 
@@ -30,42 +28,3 @@ export const WHAT=[
 
 export const MMI=[null,["I","Not felt"],["II","Weak"],["III","Weak, like a passing truck"],["IV","Light: dishes and windows rattle"],["V","Moderate: felt by everyone, some dishes break"],["VI","Strong: furniture moves, some plaster cracks"],["VII","Very strong: weak buildings damaged"],["VIII","Severe: heavy damage to ordinary buildings"],["IX","Violent: well-built buildings damaged"],["X","Extreme: most buildings destroyed"]];
 export const MMIC=[null,"#ffffff","#bfccff","#a0e6ff","#80ffff","#7aff93","#ffff00","#ffc800","#ff9100","#ff0000","#c80000"];
-
-export const ERUPT=[
- {id:"sh",n:"Mount St. Helens",y:"May 18, 1980",lat:46.2,lon:-122.18,start:Date.UTC(1980,4,18,15,32),tz:-7,tzn:"PDT",dur:72,plume:24,shape:"cone",before:2950,after:2549,vei:"5",
-  ash:{b:75,v:55,arc:true,t0:.25,dt:9,sp:.6,ck:'ash'},
-  steps:[
-   {t:0,h:"An earthquake triggers a giant landslide",x:"At 8:32 AM a magnitude 5.1 quake shakes loose the whole bulging north face. It becomes the largest landslide in recorded history.",fx:["slide"]},
-   {t:.02,h:"The lateral blast",x:"With the lid suddenly gone, gas-rich magma explodes sideways at more than 480 km/h and flattens about 600 km² of forest within minutes.",fx:["slide","blast"]},
-   {t:.25,h:"A 24 km ash column",x:"Within 15 minutes ash rises about 24 km, twice as high as airliners fly. Hot pyroclastic flows pour down the north side.",fx:["plume","pyro"]},
-   {t:1,h:"Mudflows race down the valleys",x:"Melted snow and ice mix with ash into lahars, mudflows like wet concrete, that sweep down the Toutle River, wrecking homes, bridges and roads.",fx:["plume","pyro","lahar"]},
-   {t:4,h:"Day turns to night",x:"Winds carry the ash east. In towns like Yakima and Spokane, streetlights come on at midday as ash falls like snow.",fx:["plume","lahar"]},
-   {t:9,h:"The eruption fades",x:"After about 9 hours the eruption weakens. Some 540 million tons of ash have fallen over 57,000 km².",fx:["lahar"]},
-   {t:60,h:"Ash crosses the country",x:"The ash cloud crosses the United States in about 3 days and goes around the whole planet in about 15.",fx:[]}],
-  tot:[["57","people killed"],["400 m","of the summit lost"],["24 km","ash column height"],["VEI 5","on the explosivity scale"]]},
- {id:"pi",n:"Pinatubo, Philippines",y:"June 15, 1991",lat:15.13,lon:120.35,start:Date.UTC(1991,5,15,5,42),tz:8,tzn:"local time",dur:504,plume:35,shape:"cone",before:1745,after:1486,vei:"6",
-  ash:{b:270,v:75,t0:.5,dt:9,sp:2.2,ck:'amber'},
-  steps:[
-   {t:0,h:"The climactic eruption",x:"At 1:42 PM the main eruption begins. Scientists' warnings had already moved tens of thousands of people away, saving at least 5,000 lives.",fx:["plume","pyro"]},
-   {t:1,h:"Ash and a typhoon at the same time",x:"The column climbs about 35 km into the stratosphere. Typhoon Yunya passes over at the same time, and rain turns falling ash into heavy wet cement that collapses roofs.",fx:["plume","pyro","rain"]},
-   {t:9,h:"The mountain caves in",x:"After about 9 hours the summit has collapsed into a crater 2.5 km wide. Pyroclastic flows have filled valleys with up to 200 m of hot ash.",fx:["pyro","rain"]},
-   {t:72,h:"A sulfur cloud spreads west",x:"About 15 million tons of sulfur dioxide drift west high in the stratosphere. For years afterwards, rains wash the loose ash into lahars that bury towns.",fx:["lahar"]},
-   {t:480,h:"The planet cools",x:"The cloud goes around the Earth in about 3 weeks. Its tiny droplets reflect sunlight and cool the whole planet by about 0.5 °C over the next year.",fx:["lahar"]}],
-  tot:[["5,000+","lives saved by evacuation"],["0.5 °C","global cooling"],["35 km","ash column height"],["VEI 6","on the explosivity scale"]]},
- {id:"to",n:"Hunga Tonga–Hunga Haʻapai",y:"January 15, 2022",lat:-20.55,lon:-175.39,start:Date.UTC(2022,0,15,4,14),tz:13,tzn:"local time",dur:40,plume:57,shape:"sea",vei:"5–6",
-  ash:{b:270,v:60,t0:.1,dt:10,sp:.8,ck:'blue'},wave:1100,tsunami:720,
-  steps:[
-   {t:0,h:"An underwater volcano explodes",x:"At 5:14 PM the volcano, mostly hidden below the sea, blows apart in one of the most powerful explosions ever recorded by modern instruments.",fx:["plume","tsunami"]},
-   {t:.5,h:"The highest plume ever measured",x:"The plume reaches 57 km, the highest ever measured, punching through the stratosphere into the mesosphere.",fx:["plume","tsunami"]},
-   {t:1,h:"A pressure wave circles the world",x:"An air pressure wave (white ring) races outward at about 1,100 km/h, the speed of sound. Barometers recorded it passing at least four times in six days.",fx:["plume","tsunami"]},
-   {t:10,h:"Tsunami across the Pacific",x:"Tsunami waves (blue ring) reach Japan, Alaska and South America. Two people drown in Peru, about 10,000 km away.",fx:["tsunami"]},
-   {t:30,h:"Water in the stratosphere",x:"The blast threw about 146 million tons of seawater vapour into the stratosphere, raising the amount up there by about 10%.",fx:[]}],
-  tot:[["57 km","record plume height"],["4+","laps of the pressure wave"],["146 Mt","of water vapour lofted"],["VEI 5 to 6","on the explosivity scale"]]},
- {id:"ey",n:"Eyjafjallajökull, Iceland",y:"April 14, 2010",lat:63.63,lon:-19.62,start:Date.UTC(2010,3,14,1,0),tz:0,tzn:"local time",dur:96,plume:9,shape:"ice",vei:"4",
-  ash:{b:125,v:45,t0:0,dt:96,sp:.7,ck:'ash'},
-  steps:[
-   {t:0,h:"An eruption under a glacier",x:"Magma melts its way through the ice cap, and floods of meltwater surge down the valleys.",fx:["plume","flood"]},
-   {t:6,h:"Ice shatters the magma",x:"Glacier water chills the magma so fast it shatters into fine glassy ash, the worst kind for jet engines.",fx:["plume","flood"]},
-   {t:24,h:"Winds carry ash over Europe",x:"The column reaches up to about 9 km. Steady northwest winds carry the ash straight toward Europe.",fx:["plume"]},
-   {t:48,h:"Europe's skies close",x:"Most of Europe shuts its airspace. About 100,000 flights are cancelled over eight days, the biggest air travel shutdown since World War II.",fx:["plume"]}],
-  tot:[["100,000","flights cancelled"],["8 days","of disruption"],["9 km","ash column height"],["VEI 4","on the explosivity scale"]]}];
