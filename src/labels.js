@@ -44,7 +44,7 @@ export function createLabels(host, globe, { countries }) {
     const taken = [...host.parentElement.querySelectorAll('#zoom, #find, #back')].filter(n => n.offsetParent).map(n => { const r = n.getBoundingClientRect(); return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top]; });
     const keep = new Set(), said = new Set();
     const tryOne = l => {
-      const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, 1.012, pin ? 0.02 : 0.22);
+      const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, pin ? 0.02 : 0.22);
       if (!p || (l.cls === 'sea' && said.has(l.text))) return;
       const w = width(l.text, pin) + (pin ? (l.swatch ? 38 : 24) : 6), h = pin ? 30 : 17;
       const top = p.y + (pin ? drop(l) : -h / 2), left = p.x - w / 2;

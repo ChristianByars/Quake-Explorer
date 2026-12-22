@@ -1,12 +1,19 @@
 // The 3D globe: drawing, moving around, picking, and slicing the Earth open.
 import * as THREE from 'three';
 import { D, RE, dir, toLatLon, wrap } from './geo.js';
-import { preparePlate, plateGeometry, plateMaterial, landShade, PLATE_BASE, LAND_TOP } from './plates.js';
+import { preparePlate, plateGeometry, stripGeometry, seamGeometry, seamMaterial, PLATE_BASE } from './plates.js';
+import { groundMaterial, emberMaterial, createGlow, loadMap } from './surface.js';
+import { createDetail } from './detail.js';
+import { tilesFor } from './tiles.js';
 import { traceAll, arrivals, reach, head } from './waves.js';
 
 const FOV = 28;
 const MIN_HEIGHT = 0.07; // closest the camera gets, in Earth radii
 const TILT = 27 * D; // how far the sliced Earth leans towards you
+const SEAM = 1.4; // width of a plate seam, in screen pixels
+const STILL = 200; // ms the view has to rest before sharper tiles are asked for
+/** How far from the middle of the Earth things are drawn. The ground is at 1; these sit just above it, in this order. */
+const AT = { border: 1.0004, patch: 1.0006, felt: 1.001, ring: 1.0012, fault: 1.0016, dot: 1.002 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -35,51 +42,44 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 2);
   const clipped = { clippingPlanes: [clip] };
 
-  /* ---------- soft shadow on the backdrop ---------- */
-  const shade = document.createElement('canvas');
-  shade.width = shade.height = 256;
-  {
-    const g = shade.getContext('2d'), r = g.createRadialGradient(128, 128, 60, 128, 128, 128);
-    const s = getComputedStyle(document.documentElement).getPropertyValue('--shadow').trim();
-    r.addColorStop(0, `rgb(${s} / .42)`);
-    r.addColorStop(0.55, `rgb(${s} / .2)`);
-    r.addColorStop(1, `rgb(${s} / 0)`);
-    g.fillStyle = r;
-    g.fillRect(0, 0, 256, 256);
-  }
-  const shadowTex = new THREE.CanvasTexture(shade);
-  shadowTex.colorSpace = THREE.SRGBColorSpace;
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 3.12), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-  shadow.position.set(0.1, -0.17, -1.15); // behind everything, even the cut Earth when it leans back
-  shadow.renderOrder = -10;
-  scene.add(shadow);
-
   /* ---------- plates ---------- */
-  const melt = new THREE.Mesh(new THREE.SphereGeometry(PLATE_BASE + 0.004, 96, 64), new THREE.MeshBasicMaterial({ color: colour('seam'), ...clipped }));
-  world.add(melt);
-  const plateMat = plateMaterial([clip], new THREE.Color(0.55, 0.6, 0.64));
-  const pieces = rawPlates.map((raw, i) => {
-    const plate = preparePlate(raw);
-    const sea = colour('sea'), hsl = {};
-    sea.getHSL(hsl);
-    const wobble = Math.sin(i * 12.9898) * 43758.5453;
-    const f = wobble - Math.floor(wobble) - 0.5;
-    sea.setHSL(hsl.h + f * 0.035, hsl.s, hsl.l * (1 + f * 0.42));
-    const mesh = new THREE.Mesh(plateGeometry(plate, { sea, seaWall: [colour('seam'), colour('seam-dark'), 1], land: colour(landShade(raw.id, i)), landWall: [colour('coast'), colour('coast'), 0], ice: colour('ice') }), plateMat);
-    world.add(mesh);
-    return { ...plate, contains: plate.contains, mesh, up: 0, target: 0 };
+  const detail = createDetail(renderer, calm);
+  canvas.addEventListener('webglcontextrestored', () => detail.clear(true));
+  const rock = { plain: colour('sea'), rock: colour('rock'), ember: colour('ember') };
+  const embers = new THREE.Mesh(new THREE.SphereGeometry(PLATE_BASE + 0.004, 96, 64), emberMaterial([clip], rock));
+  world.add(embers);
+  const ground3d = groundMaterial([clip], detail.uniforms, rock);
+  const pieces = rawPlates.map(raw => {
+    const plate = preparePlate(raw), mesh = new THREE.Mesh(plateGeometry(plate), ground3d), strip = new THREE.Mesh(stripGeometry(plate), ground3d);
+    world.add(mesh, strip);
+    return { ...plate, mesh, strip, up: 0, target: 0 };
   });
-  const borderLines = new THREE.LineSegments(undefined, new THREE.LineBasicMaterial({ color: colour('coast'), transparent: true, opacity: 0.75, ...clipped }));
+  const seams = new THREE.Mesh(seamGeometry(pieces), seamMaterial([clip], pieces.length, colour('seam')));
+  seams.renderOrder = 1;
+  world.add(seams);
+  const glow = createGlow(colour('air'));
+  scene.add(glow.mesh);
+  /** Hangs the bundled images on the globe as they arrive. Without them it stays a plain sea colour, and everything else works. */
+  function dress({ photo, slopes }) {
+    for (const [name, url] of [['photo', photo], ['slopes', slopes]])
+      loadMap(url, { colour: name === 'photo', anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }).then(map => {
+        ground3d.uniforms[name].value = map;
+        ground3d.uniforms[name + 'On'].value = 1;
+        dirty = true;
+      }).catch(() => {});
+  }
+  const borderLines = new THREE.LineSegments(undefined, new THREE.LineBasicMaterial({ color: colour('border'), transparent: true, opacity: 0.4, ...clipped }));
   {
     const pts = [];
     for (const row of borders) {
-      let lon = 0, lat = 0, last = null;
+      let lon = 0, lat = 0;
       for (let i = 0; i < row.length; i += 2) {
-        lon += row[i] / 100;
-        lat += row[i + 1] / 100;
-        const p = dir(lat, lon, LAND_TOP + 0.0007);
-        if (last) pts.push(...last, ...p);
-        last = p;
+        const dLon = row[i] / 100, dLat = row[i + 1] / 100;
+        // A long straight border is drawn in short steps, or it would cut under the curve of the ground.
+        const n = i ? Math.ceil(Math.hypot(dLon, dLat)) : 0;
+        for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) pts.push(...dir(lat + dLat * f, lon + dLon * f, AT.border));
+        lon += dLon;
+        lat += dLat;
       }
     }
     const g = new THREE.BufferGeometry();
@@ -115,7 +115,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
         const th = (k / 180) * 2 * Math.PI;
         for (let s = 0; s < 2; s++) {
           const ang = Math.max(0, Math.min(Math.PI, angle + (s ? h : -h)));
-          p.copy(n).multiplyScalar(Math.cos(ang)).addScaledVector(u, Math.cos(th) * Math.sin(ang)).addScaledVector(w, Math.sin(th) * Math.sin(ang)).multiplyScalar(1.0125 + which * 0.0006);
+          p.copy(n).multiplyScalar(Math.cos(ang)).addScaledVector(u, Math.cos(th) * Math.sin(ang)).addScaledVector(w, Math.sin(th) * Math.sin(ang)).multiplyScalar(AT.ring + which * 0.0002);
           a.setXYZ(k * 2 + s, p.x, p.y, p.z);
         }
       }
@@ -136,7 +136,9 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   /** Lines keep the same width on screen, so they are rewritten whenever the view changes. */
   function drawLines() {
     const landed = landing === null;
-    borderLines.visible = landed;
+    borderLines.visible = seams.visible = landed;
+    seams.material.uniforms.reach.value = SEAM / 2 / pxPerRad();
+    pieces.forEach((p, i) => { seams.material.uniforms.lift.value[i] = p.up; p.strip.visible = landed && !p.up; });
     felt.visible = !!feltAt && landed;
     fault.redraw?.(3.2 / pxPerRad());
     for (const r of Object.values(rings)) for (const m of r) m.visible = m.on && landed;
@@ -153,7 +155,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     feltAt = at && km > 5 ? { at, deg: km / RE / D } : null;
     felt.visible = !!feltAt;
     if (feltAt) {
-      const g = new THREE.SphereGeometry(1.0105, 72, 24, 0, Math.PI * 2, 0, km / RE);
+      const g = new THREE.SphereGeometry(AT.felt, 72, 24, 0, Math.PI * 2, 0, km / RE);
       g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), V(dir(...at))));
       felt.geometry.dispose();
       felt.geometry = g;
@@ -175,10 +177,10 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     pts.push(trace.at(-1));
     const curve = pts.map(p => V(dir(...p)));
     const sides = curve.map((p, i) => curve[Math.min(curve.length - 1, i + 1)].clone().sub(curve[Math.max(0, i - 1)]).cross(p).normalize());
-    fault.lines = ribbon(curve.length, 'seam', 24);
+    fault.lines = ribbon(curve.length, 'fault', 24);
     fault.lines.forEach(m => { m.visible = true; fault.add(m); });
     fault.redraw = px => fault.lines.forEach((m, which) => {
-      const a = m.geometry.attributes.position, half = px * (which ? 1 : 1.8), r = 1.0135 + which * 0.0004;
+      const a = m.geometry.attributes.position, half = px * (which ? 1 : 1.8), r = AT.fault + which * 0.0002;
       curve.forEach((p, i) => {
         a.setXYZ(i * 2, ...p.clone().addScaledVector(sides[i], half).multiplyScalar(r).toArray());
         a.setXYZ(i * 2 + 1, ...p.clone().addScaledVector(sides[i], -half).multiplyScalar(r).toArray());
@@ -191,7 +193,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
       for (let j = 0; j <= N; j++) {
         const lat = Math.max(-88, Math.min(88, mid[0] + reachDeg * ((2 * i) / N - 1))), lon = mid[1] + (reachDeg / k) * ((2 * j) / N - 1);
         const s = shadeAt(lat, lon);
-        pos.push(...dir(lat, lon, 1.0098));
+        pos.push(...dir(lat, lon, AT.patch));
         const c = new THREE.Color(s ? s[0] : '#fff');
         col.push(c.r, c.g, c.b, s ? s[1] : 0);
         if (i < N && j < N) { const q = i * (N + 1) + j; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); }
@@ -231,7 +233,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
       mesh,
       get items() { return items; },
       set(list) {
-        items = list.map(it => ({ ...it, v: V(dir(it.lat, it.lon, 1.015)) }));
+        items = list.map(it => ({ ...it, v: V(dir(it.lat, it.lon, AT.dot)) }));
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(items.flatMap(i => i.v.toArray()), 3));
         g.setAttribute('tint', new THREE.Float32BufferAttribute(items.flatMap(i => { const c = i.tint[0] === '#' ? new THREE.Color(i.tint) : colour(i.tint); return [c.r, c.g, c.b]; }), 3));
@@ -438,6 +440,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     const cx = (inset.left + W - inset.right) / 2, cy = (inset.top + H - inset.bottom) / 2;
     camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
     camera.updateMatrixWorld();
+    glow.set(1 + h, landing === null ? 1 - ease(k * 3) : 0);
     const z = markerZoom();
     quakes.mesh.material.uniforms.zoom.value = z;
   }
@@ -449,13 +452,13 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H, z };
   }
   /** Where a place is on screen, or null when it is round the back or cut away. */
-  function project(lat, lon, r = 1.012, edge = 0) {
-    tmp.set(...dir(lat, lon, r)).applyQuaternion(world.quaternion);
+  function project(lat, lon, edge = 0) {
+    tmp.set(...dir(lat, lon)).applyQuaternion(world.quaternion);
     if (tmp.z * (1 + height()) < 1 + edge) return null;
     if (slice.k > 0.02 && clip.distanceToPoint(tmp) < -0.002) return null;
     return screen(tmp);
   }
-  const caster = new THREE.Raycaster(), unit = new THREE.Sphere(new THREE.Vector3(), LAND_TOP);
+  const caster = new THREE.Raycaster(), unit = new THREE.Sphere(new THREE.Vector3(), 1);
   function ground(x, y) {
     caster.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera);
     const hit = caster.ray.intersectSphere(unit, new THREE.Vector3());
@@ -510,7 +513,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     if (quakes.mesh.visible) for (const it of quakes.items) {
       const r = (it.now ?? it.r) * z;
       if (r <= 0) continue;
-      const p = project(it.lat, it.lon, 1.015);
+      const p = project(it.lat, it.lon);
       if (!p) continue;
       const d = Math.hypot(p.x - x, p.y - y);
       if (d > r + slop) continue;
@@ -599,6 +602,20 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   });
   function home() { if (slice.to) return; flyTo(view.lat, view.lon, 1e9); }
 
+  /* ---------- sharper pieces of the photo ---------- */
+  let rested = null, asked = true;
+  /** Asks for tiles once the view has been still, or nearly so, for a moment. */
+  function sharpen(now) {
+    const px = pxPerRad(), v = rested;
+    const still = v && v.W === W && v.H === H && v.right === inset.right && v.open === !!slice.to && Math.abs(Math.log(view.h / v.h)) < 0.03
+      && Math.hypot(view.lat - v.lat, wrap(view.lon - v.lon) * Math.cos(view.lat * D)) * D * px < 12;
+    if (!still) { rested = { lat: view.lat, lon: view.lon, h: view.h, W, H, right: inset.right, open: !!slice.to, t: now }; asked = false; return; }
+    if (asked || now - v.t < STILL || landing !== null) return;
+    asked = true;
+    const cx = (inset.left + W - inset.right) / 2, cy = (inset.top + H - inset.bottom) / 2;
+    detail.want(slice.to ? [] : tilesFor({ lat: view.lat, lon: view.lon, h: view.h, lens: lens(), dpr, box: [inset.left - cx, -cy, W - inset.right - cx, H - cy] }).tiles);
+  }
+
   /* ---------- loop ---------- */
   function resize() {
     W = Math.max(1, host.clientWidth);
@@ -665,6 +682,8 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
       dirty = true;
     }
     on.frame(dt, now);
+    sharpen(now);
+    if (detail.tick(now, dt)) dirty = true;
     if (!dirty) return;
     dirty = false;
     place();
@@ -676,9 +695,10 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
 
   return {
     canvas, on, pieces, quakes, view, slice,
-    flyTo, zoomBy, home, project, pick, ground, ring, setFelt, setFault, openAt, close, setWaveTime, wavePoint, onFace,
+    dress, flyTo, zoomBy, home, project, pick, ground, ring, setFelt, setFault, openAt, close, setWaveTime, wavePoint, onFace,
     pxPerDegree: () => pxPerRad() * D,
     dotZoom: () => markerZoom(),
+    maxTexture: renderer.capabilities.maxTextureSize,
     get landing() { return landing !== null; },
     size: () => ({ W, H, inset: insetTo }),
     feltRing(on = true) { ring('felt', 'accent', on && feltAt ? feltAt.at : null, feltAt?.deg); },
@@ -692,6 +712,6 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     lift(id) { for (const p of pieces) p.target = p.id === id ? Math.min(0.055, 0.03 + p.share * 0.1) : 0; },
     show(set, yes) { set.on = yes; dirty = true; },
     redraw() { dirty = true; },
-    world, scene,
+    world, scene, detail, ground3d,
   };
 }

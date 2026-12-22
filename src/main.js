@@ -28,6 +28,9 @@ try { globe = createGlobe($('globe'), { plates, borders }); } catch (e) {
   $('fail').textContent = 'This browser could not start 3D graphics. Turn on hardware acceleration or try another browser.';
   throw e;
 }
+// Phones, and devices that can't take a picture that wide, get half-size copies.
+const small = phone.matches || globe.maxTexture < 5400 ? '-small' : '';
+globe.dress({ photo: `data/earth${small}.jpg`, slopes: `data/slopes${small}.jpg` });
 const labels = createLabels($('labels'), globe, { countries });
 const time = createTimeline($('time'));
 
@@ -397,7 +400,7 @@ function modeLabels() {
   globe.show(globe.quakes, quakeDots);
   if (S.waves) return;
   if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: fameSize(q.mag), click: () => showQuake(q) })));
-  else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('seam'), click: () => showScenario(w) })));
+  else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('fault'), click: () => showScenario(w) })));
   else if (S.mode === 'week') labels.pin([]);
 }
 /** The time bar is only there when there is time to move through. */
@@ -464,7 +467,7 @@ globe.on.hover = (p, x, y) => {
 globe.on.drawn = now => {
   labels.drawn(now);
   if (S.sel?.lat != null && !S.waves) {
-    const p = !globe.landing && globe.project(S.sel.lat, S.sel.lon, 1.015);
+    const p = !globe.landing && globe.project(S.sel.lat, S.sel.lon);
     $('ping').hidden = !p;
     if (p) { $('ping').style.transform = `translate(${p.x}px,${p.y}px)`; $('ping').style.setProperty('--r', `${(S.sel.r * globe.dotZoom() + 6).toFixed(1)}px`); }
   }
