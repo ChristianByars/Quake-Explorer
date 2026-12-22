@@ -174,24 +174,47 @@ def borders(raw):
 
 # Names people use, where Natural Earth spells them out.
 SHORT = {"United States of America": "United States", "Dem. Rep. Congo": "DR Congo"}
+# The file of cities writes these countries in another way than the file of countries.
+SAME = {
+    "United States of America": "United States", "Congo (Kinshasa)": "DR Congo", "Congo (Brazzaville)": "Congo", "Ivory Coast": "Côte d'Ivoire",
+    "Guinea Bissau": "Guinea-Bissau", "The Gambia": "Gambia", "The Bahamas": "Bahamas", "Cape Verde": "Cabo Verde",
+    "Sao Tome and Principe": "São Tomé and Principe", "Faroe Islands": "Faeroe Islands", "Falkland Islands": "Falkland Islands / Malvinas",
+    "Hong Kong S.A.R.": "Hong Kong", "Macau S.A.R": "Macao", "East Timor": "Timor-Leste", "Curacao": "Curaçao", "Aland": "Åland",
+    "Federated States of Micronesia": "Micronesia", "Necw Zealand": "New Zealand",
+}
 
 
-def places(raw):
-    countries = []
+def inhabited(raw):
+    """The countries the site lists, by the name it uses."""
     for f in load(raw, "ne_50m_admin_0_countries.geojson"):
         p = f["properties"]
         if p["POP_EST"] < 1000 and p["NAME"] != "Antarctica":
             continue  # uninhabited specks
-        name = SHORT.get(p["NAME"]) or (p["NAME_LONG"] if "." in p["NAME"] else p["NAME"])
+        yield SHORT.get(p["NAME"]) or (p["NAME_LONG"] if "." in p["NAME"] else p["NAME"]), f
+
+
+def places(raw):
+    countries = []
+    for name, f in inhabited(raw):
+        p = f["properties"]
         countries.append([name, round(p["LABEL_Y"], 1), round(p["LABEL_X"], 1), p["MIN_LABEL"]])
     countries.sort(key=lambda c: (c[3], c[0]))
     cities = []
     for f in load(raw, "ne_10m_populated_places_simple.geojson"):
         p = f["properties"]
-        cities.append([p["name"], p["adm0name"], round(p["latitude"], 2), round(p["longitude"], 2), max(0, round(p["pop_max"] / 1000)), p["min_zoom"]])
+        cities.append([p["name"], SAME.get(p["adm0name"], p["adm0name"]), round(p["latitude"], 2), round(p["longitude"], 2), max(0, round(p["pop_max"] / 1000)), p["min_zoom"]])
     cities.sort(key=lambda c: (-c[4], c[0]))
     write("countries.json", countries)
     write("cities.json", cities)
+
+
+def outlines(raw):
+    """Every edge of every country, holes included. Even a speck keeps a point, as quakes are looked for around it."""
+    rows = {}
+    for name, f in inhabited(raw):
+        whole = shape(f["geometry"]).simplify(0.04)
+        rows[name] = [steps([c[:2] for c in r.coords][:-1]) for p in polygons(whole) for r in (p.exterior, *p.interiors)]
+    write("outlines.json", dict(sorted(rows.items())))
 
 
 def boundaries(raw):
@@ -211,4 +234,5 @@ if __name__ == "__main__":
     plates(source)
     borders(source)
     places(source)
+    outlines(source)
     boundaries(source)

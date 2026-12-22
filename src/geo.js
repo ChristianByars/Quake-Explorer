@@ -1,4 +1,4 @@
-// Pure maths: no page, no three.js. Tested in tests/geo.test.js.
+// Pure maths: no page, no three.js. Tested in tests/geo.test.js, and the outlines of countries in tests/results.test.js.
 export const D = Math.PI / 180;
 export const RE = 6371; // km
 
@@ -30,6 +30,60 @@ export function segmentDistance(lat, lon, lat1, lon1, lat2, lon2) {
   const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
   const f = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
   return distance(lat, lon, lat1 + (lat2 - lat1) * f, lon1 + wrap(lon2 - lon1) * f);
+}
+
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** Between two unit vectors, in radians. */
+export const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+
+/**
+ * Makes a country's rings ready for `outlineDistance`. Each ring is [lon, lat, ...], every number the step from the one before in
+ * hundredths of a degree, as in data/outlines.json. Sides are cut into pieces of a degree at most, so that straight lines between
+ * the cuts stay as good as straight on the map, also along a parallel and near the poles.
+ */
+export function readOutline(rings) {
+  return rings.map(steps => {
+    const flat = [], cuts = [];
+    for (let i = 0, lon = 0, lat = 0; i < steps.length; i += 2) flat.push([(lon += steps[i]) / 100, (lat += steps[i + 1]) / 100]);
+    flat.forEach(([lon, lat], i) => {
+      const [lon2, lat2] = flat[(i + 1) % flat.length], n = Math.max(1, Math.ceil(Math.max(Math.abs(lon2 - lon), Math.abs(lat2 - lat))));
+      for (let k = 0; k < n; k++) cuts.push(dir(lat + ((lat2 - lat) * k) / n, lon + ((lon2 - lon) * k) / n));
+    });
+    const sum = cuts.reduce((a, b) => a.map((v, k) => v + b[k])), len = Math.hypot(...sum), mid = sum.map(v => v / len);
+    return { flat, cuts, mid, reach: cuts.reduce((far, c) => Math.max(far, angle(mid, c)), 0) };
+  });
+}
+
+/** Whether a place is inside a ring, on the flat map. No ring crosses the date line there: Natural Earth cuts countries in two at it. */
+function inRing(flat, lat, lon) {
+  let inside = false;
+  for (let i = 0, j = flat.length - 1; i < flat.length; j = i++) {
+    const [x1, y1] = flat[i], [x2, y2] = flat[j];
+    if (y1 > lat !== y2 > lat && lon < x1 + ((x2 - x1) * (lat - y1)) / (y2 - y1)) inside = !inside;
+  }
+  return inside;
+}
+
+/** Distance in km from a place to a country, from `readOutline`: 0 inside it, and Infinity when it is more than `most`. */
+export function outlineDistance(outline, lat, lon, most = Infinity) {
+  const p = dir(lat, lon);
+  let best = most / RE, found = false, inside = false;
+  for (const { flat, cuts, mid, reach } of outline) {
+    const off = angle(mid, p) - reach;
+    if (off > best) continue;
+    if (off <= 0 && inRing(flat, lat, lon)) inside = !inside; // a hole is a ring too
+    let near = Infinity, at = null;
+    for (let i = 0; i < cuts.length; i++) {
+      const a = cuts[i], b = cuts[(i + 1) % cuts.length];
+      const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], len = x * x + y * y + z * z;
+      const f = len ? Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y + (p[2] - a[2]) * z) / len)) : 0;
+      const dx = a[0] + x * f - p[0], dy = a[1] + y * f - p[1], dz = a[2] + z * f - p[2], gap = dx * dx + dy * dy + dz * dz;
+      if (gap < near) { near = gap; at = [p[0] + dx, p[1] + dy, p[2] + dz]; }
+    }
+    const len = Math.hypot(...at), turn = angle(at.map(v => v / len), p);
+    if (turn <= best) { best = turn; found = true; }
+  }
+  return inside ? 0 : found ? best * RE : Infinity;
 }
 
 /** Nearest plate edge. `edges` rows are [isSubduction, "AF-AN", [lon, lat, lon, lat, ...]], and only the last two are read. */

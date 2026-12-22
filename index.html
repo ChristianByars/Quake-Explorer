@@ -35,11 +35,15 @@
     <h1 id="mark">Quake Explorer</h1>
     <form id="find" role="search" autocomplete="off">
       <div class="box">
-        <input id="find-text" type="search" enterkeyhint="search" placeholder="Search" aria-label="Search earthquakes by place">
+        <input id="find-text" type="search" enterkeyhint="search" placeholder="Search" aria-label="Search earthquakes by place" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="places">
         <button type="button" id="find-clear" aria-label="Empty the search box" hidden><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
       </div>
       <button type="button" id="near" class="solid">Near me</button>
     </form>
+    <div id="options" hidden>
+      <ul id="places" class="rows" role="listbox" aria-label="Places"></ul>
+      <p id="no-place" class="note"></p>
+    </div>
     <div id="modes" role="tablist" aria-label="What to explore">
       <button type="button" role="tab" data-mode="week" aria-controls="browse">This week</button>
       <button type="button" role="tab" data-mode="famous" aria-controls="browse">Famous quakes</button>
