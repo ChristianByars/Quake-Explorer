@@ -13,8 +13,12 @@ const MIN_HEIGHT = 0.07; // closest the camera gets, in Earth radii
 const TILT = 27 * D; // how far the sliced Earth leans towards you
 const SEAM = 1.4; // width of a plate seam, in screen pixels
 const STILL = 200; // ms the view has to rest before sharper tiles are asked for
-/** How far from the middle of the Earth things are drawn. The ground is at 1; these sit just above it, in this order. Dots and names are at 1, so clicks land on them. */
-const AT = { border: 1.0004, patch: 1.0006, felt: 1.001, ring: 1.0012, fault: 1.0016 };
+/**
+ * How far from the middle of the Earth things are drawn. The ground, dots and names are at 1, so clicks land on them.
+ * Lines and filled areas sit as low as they can without sinking, or they slide off their place near the edge of a close view.
+ * Marks (rings, faults and areas) share one height: they write no depth, so renderOrder decides which is on top.
+ */
+const AT = { border: 1.0004, mark: 1.0006 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -118,7 +122,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
         const th = (k / 180) * 2 * Math.PI;
         for (let s = 0; s < 2; s++) {
           const ang = Math.max(0, Math.min(Math.PI, angle + (s ? h : -h)));
-          p.copy(n).multiplyScalar(Math.cos(ang)).addScaledVector(u, Math.cos(th) * Math.sin(ang)).addScaledVector(w, Math.sin(th) * Math.sin(ang)).multiplyScalar(AT.ring + which * 0.0002);
+          p.copy(n).multiplyScalar(Math.cos(ang)).addScaledVector(u, Math.cos(th) * Math.sin(ang)).addScaledVector(w, Math.sin(th) * Math.sin(ang)).multiplyScalar(AT.mark);
           a.setXYZ(k * 2 + s, p.x, p.y, p.z);
         }
       }
@@ -158,7 +162,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     feltAt = at && km > 5 ? { at, deg: km / RE / D } : null;
     felt.visible = !!feltAt;
     if (feltAt) {
-      const g = new THREE.SphereGeometry(AT.felt, 72, 24, 0, Math.PI * 2, 0, km / RE);
+      const g = new THREE.SphereGeometry(AT.mark, 72, 24, 0, Math.PI * 2, 0, km / RE);
       g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), V(dir(...at))));
       felt.geometry.dispose();
       felt.geometry = g;
@@ -183,7 +187,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     fault.lines = ribbon(curve.length, 'fault', 24);
     fault.lines.forEach(m => { m.visible = true; fault.add(m); });
     fault.redraw = px => fault.lines.forEach((m, which) => {
-      const a = m.geometry.attributes.position, half = px * (which ? 1 : 1.8), r = AT.fault + which * 0.0002;
+      const a = m.geometry.attributes.position, half = px * (which ? 1 : 1.8), r = AT.mark;
       curve.forEach((p, i) => {
         a.setXYZ(i * 2, ...p.clone().addScaledVector(sides[i], half).multiplyScalar(r).toArray());
         a.setXYZ(i * 2 + 1, ...p.clone().addScaledVector(sides[i], -half).multiplyScalar(r).toArray());
@@ -196,7 +200,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
       for (let j = 0; j <= N; j++) {
         const lat = Math.max(-88, Math.min(88, mid[0] + reachDeg * ((2 * i) / N - 1))), lon = mid[1] + (reachDeg / k) * ((2 * j) / N - 1);
         const s = shadeAt(lat, lon);
-        pos.push(...dir(lat, lon, AT.patch));
+        pos.push(...dir(lat, lon, AT.mark));
         const c = new THREE.Color(s ? s[0] : '#fff');
         col.push(c.r, c.g, c.b, s ? s[1] : 0);
         if (i < N && j < N) { const q = i * (N + 1) + j; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); }
