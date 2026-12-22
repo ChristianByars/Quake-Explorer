@@ -244,22 +244,17 @@ export function seamGeometry(plates) {
 }
 
 /** Draws the seams. `lift` holds how far up each plate is: a seam goes while either of its plates is off the ground. */
-export function seamMaterial(clippingPlanes, count, tint) {
+export function seamMaterial(count, tint) {
   return new THREE.ShaderMaterial({
-    clipping: true, clippingPlanes, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { tint: { value: tint }, reach: { value: 0 }, strength: { value: 0.72 }, lift: { value: new Float32Array(count) } },
-    vertexShader: `#include <clipping_planes_pars_vertex>
-      attribute vec3 across; attribute vec2 pair; uniform float reach, lift[${count}]; varying float vOn;
+    vertexShader: `attribute vec3 across; attribute vec2 pair; uniform float reach, lift[${count}]; varying float vOn;
       void main(){
         vOn=1.-smoothstep(0.,.006,max(lift[int(pair.x)],lift[int(pair.y)]));
-        vec4 mvPosition=modelViewMatrix*vec4(position*1.0003+across*reach,1.);
-        gl_Position=projectionMatrix*mvPosition;
-        #include <clipping_planes_vertex>
+        gl_Position=projectionMatrix*(modelViewMatrix*vec4(position*1.0003+across*reach,1.));
       }`,
-    fragmentShader: `#include <clipping_planes_pars_fragment>
-      uniform vec3 tint; uniform float strength; varying float vOn;
+    fragmentShader: `uniform vec3 tint; uniform float strength; varying float vOn;
       void main(){
-        #include <clipping_planes_fragment>
         gl_FragColor=vec4(tint,strength*vOn);
         #include <colorspace_fragment>
       }`,

@@ -4,7 +4,6 @@ import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
-import { moments } from './waves.js';
 import { PLATE, HIST, CITIES, WHAT, MMI, MMIC } from './events.js';
 
 const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
@@ -35,8 +34,7 @@ document.fonts.addEventListener('loadingdone', () => { labels.retype(); time.lay
 
 const S = {
   mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0,
-  sel: null, week: 1, playing: false,
-  waves: null, speed: 60, scenario: null,
+  sel: null, week: 1, playing: false, scenario: null,
 };
 const M = (x, d = 1) => 'M' + x.toFixed(d);
 const plateName = code => (PLATE[code] || plates.find(p => p.id === code)?.name || code) + ' plate';
@@ -48,7 +46,6 @@ const fameSize = m => 6 + (m - 7) * 5; // the week's scale would bury the map un
 let closeCard = null, opener = null;
 /** Undo whatever the open card put on the globe. Every card starts with this. */
 function clearCard() {
-  if (S.waves) { closeCard = null; stopWaves(); }
   const undo = closeCard;
   closeCard = null;
   undo?.();
@@ -117,7 +114,6 @@ function whyHere(lat, lon) {
     el('p.fine', { style: 'margin-top:8px' }, 'Press a plate to lift it.'),
   ];
 }
-const wavesButton = ev => el('button.solid', { type: 'button', onclick: () => watchWaves(ev) }, 'Watch its waves');
 
 function energyText(m) {
   const t = G.energyTons(m), bombs = t / G.HIROSHIMA_TONS;
@@ -147,7 +143,6 @@ function showQuake(q, { fly = true } = {}) {
     mag(q.mag), el('p.title', null, q.place),
     el('p.quiet', null, q.famous ? q.date : `${when(q.time)}, your time`),
     q.text && el('p', { style: 'margin-top:12px' }, q.text),
-    wavesButton({ name: q.place, mag: q.mag, lat: q.lat, lon: q.lon, depth: Math.max(1, q.depth), back: () => showQuake(q) }),
     el('h2', null, 'How deep'), ruler(q.depth, tint), el('p', null, depthText(q.depth)),
     el('h2', null, `How strong: ${G.sizeWord(q.mag).toLowerCase()}`), el('p', null, energyText(q.mag)), el('p', { style: 'margin-top:8px' }, feltText(q.mag, q.depth)),
     el('h2', null, 'Why here'), ...whyHere(q.lat, q.lon),
@@ -186,93 +181,6 @@ function showPlace(p) {
   labels.pin([{ text: p.name, lat: p.lat, lon: p.lon, under: 14 }]);
   select(p, { lat: p.lat, lon: p.lon, r: 9 });
 }
-
-/* ================= waves inside the Earth ================= */
-function watchWaves(ev) {
-  clearCard();
-  const rays = globe.openAt(ev.lat, ev.lon, ev.depth), m = moments(rays);
-  $('ping').hidden = true;
-  globe.setFelt(null);
-  globe.feltRing(false);
-  labels.pin([]);
-  const steps = [
-    [0, 'The fault breaks', 'Two kinds of wave leave together. P waves push and pull the rock. S waves shake it from side to side.'],
-    [m.coreP, 'P waves reach the core', 'P waves travel faster, so they get there first. The liquid iron slows and bends them.'],
-    [m.coreS, 'S waves reach the core and stop', 'Liquid cannot be shaken from side to side, so S waves cannot enter. That is how we know the outer core is liquid.'],
-    [m.innerP, 'P waves cross the solid middle', 'The inner core is solid iron, about 1,220 km from its centre to its edge.'],
-    [m.farP, 'P waves reach the far side', 'They crossed the whole planet.'],
-    [m.shadowS, 'The far side stays quiet', `Beyond about ${Math.round(m.shadowDeg)}° from the quake, no direct S waves arrive.`],
-  ].map(([t, title, text]) => ({ t, title, text }));
-  const end = m.end + 120;
-  S.waves = { ev, end, T: 0, steps, at: -1, hold: globe.slice.k < 1 };
-  S.playing = true;
-  app.dataset.waves = true;
-  $('find').hidden = $('zoom').hidden = true;
-  $('back').hidden = false;
-  labels.face([
-    { text: 'Mantle\nhot, solid rock', at: () => faceAt(0, -0.72) },
-    { text: 'Outer core\nliquid iron', at: () => faceAt(0, -0.37) },
-    { text: 'Inner core\nsolid iron', cls: 'dark', at: () => faceAt(0, 0) },
-    { text: '', cls: 'source', at: () => faceAt(0, 1 - ev.depth / G.RE) },
-    { text: 'S waves', cls: 's', tag: true, at: () => globe.wavePoint('S') },
-    { text: 'P waves', cls: 'p', tag: true, at: () => globe.wavePoint('P') }, // after S: P runs deeper, so its tag gives way downwards
-  ]);
-  openCard([
-    el('p.title', { style: 'margin-top:4px' }, `Inside the Earth: ${M(ev.mag)}, ${ev.name}`),
-    el('p.quiet', null, 'The Earth is cut in half through the quake. Drag to tilt it.'),
-    el('ol.steps', null, steps.map(s => el('li', null, el('button', { type: 'button', onclick: () => { S.playing = false; scrubWaves((s.t + 1) / end); } }, el('b', null, s.title), el('p', null, s.text))))),
-    el('h2', null, 'Speed'),
-    el('div.choices', null, [[1, 'Real time'], [10, '10 times'], [60, '60 times']].map(([v, text]) => el('button.choice', { type: 'button', 'aria-pressed': String(S.speed === v), onclick: e => { S.speed = v; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, text))),
-    el('p.fine', null, 'Wave speeds are simplified from a standard model of the Earth. Colours show how hot each layer is, not what you would see.'),
-  ], { onclose: leaveWaves });
-  time.show({
-    name: 'Time since the quake', marks: steps.map((s, i) => ({ at: s.t / end, text: ['Quake', 'P at core', 'S stops', 'Inner core', 'Far side', 'S shadow'][i] })),
-    scrub: v => { S.playing = false; scrubWaves(v); }, play: () => { if (S.waves.T >= end) S.waves.T = 0; S.playing = !S.playing; time.playing(S.playing); },
-  });
-  modeTime();
-  scrubWaves(0);
-}
-const faceAt = (x, y) => (globe.slice.k > 0.85 ? globe.onFace(x, y) : null);
-function scrubWaves(v) {
-  const w = S.waves;
-  w.T = v * w.end;
-  globe.setWaveTime(w.T);
-  const m = Math.floor(w.T / 60), s = Math.floor(w.T % 60);
-  time.set(v, `${m} min ${String(s).padStart(2, '0')} s after`);
-  time.playing(S.playing);
-  const at = w.steps.reduce((k, x, i) => (x.t <= w.T ? i : k), 0);
-  if (at !== w.at) { w.at = at; markStep(at); }
-}
-function markStep(at) {
-  cardBox.querySelectorAll('.steps button').forEach((b, i) => {
-    if (i === at) {
-      b.setAttribute('aria-current', 'step');
-      const stuck = 60; // the close button stays at the top
-      if (b.offsetTop + b.offsetHeight > cardBox.scrollTop + cardBox.clientHeight || b.offsetTop < cardBox.scrollTop + stuck) cardBox.scrollTo({ top: b.offsetTop - stuck - 10, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
-    else b.removeAttribute('aria-current');
-  });
-}
-/** Close the Earth and go back to the card the waves were opened from. */
-function leaveWaves() {
-  const back = S.waves?.ev.back, pressed = document.activeElement === $('back');
-  stopWaves();
-  back?.();
-  if (pressed) cardBox.focus({ preventScroll: true });
-}
-function stopWaves() {
-  if (!S.waves) return;
-  S.waves = null;
-  S.playing = false;
-  globe.close();
-  labels.face([]);
-  delete app.dataset.waves;
-  $('find').hidden = $('zoom').hidden = false;
-  $('back').hidden = true;
-  modeTime();
-  modeLabels();
-}
-$('back').addEventListener('click', leaveWaves);
 
 /* ================= this week ================= */
 const cursor = () => S.start + (S.end - S.start) * S.week;
@@ -334,7 +242,7 @@ function weekTime() {
   if (!S.end) return;
   const marks = [], d = new Date(S.start);
   d.setHours(24, 0, 0, 0);
-  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) marks.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }), start: true });
+  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) marks.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }) });
   time.show({
     name: 'Time in the past week', marks, trace: drawWiggle,
     scrub: v => { S.playing = false; setWeek(v); },
@@ -354,7 +262,7 @@ function setWeek(v) {
 const famous = HIST.map(h => ({ famous: true, place: h.n, date: h.y, mag: h.M, lat: h.lat, lon: h.lon, depth: h.d, text: h.f }));
 function famousPanel() {
   browse.replaceChildren(
-    el('p.lead', null, 'Ten quakes that changed what we know. Pick one, then watch its waves cross the Earth.'),
+    el('p.lead', null, 'Ten quakes that changed what we know. Pick one to see what happened and why it struck there.'),
     el('ul.rows', null, famous.map(q => { const r = row(q.mag, q.place, `${q.date}, ${q.depth} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),
   );
   refreshCurrent();
@@ -384,7 +292,6 @@ function showScenario(w) {
   globe.setFault(w.tr, (lat, lon) => { const { mi } = shakeAt(w, lat, lon); return mi < 3.5 ? null : [shakeColour(mi), Math.min(0.82, (mi - 3.5) * 0.9)]; }, reach);
   openCard([
     mag(w.M), el('p.title', null, w.n), el('p', null, w.f),
-    wavesButton({ name: w.n + ' (what if)', mag: w.M, lat: w.tr[0][0], lon: w.tr[0][1], depth: w.d, back: () => showScenario(w) }),
     el('h2', null, 'Who would feel it'),
     el('ul.shake', null, hits.map(c => el('li', null, el('b' + (c.level > 9 ? '.deep' : ''), { style: `background:${MMIC[c.level]}` }, MMI[c.level][0]), el('span', null, c.name, el('small', null, `${MMI[c.level][1]}. ${c.km < 10 ? 'Next to the fault' : G.span(c.km) + ' from the fault'}.`))))),
     el('p.fine', null, 'I to X is the Mercalli scale, in the USGS ShakeMap colours. These are rough estimates from magnitude and distance (Bakun and Wentworth, 1997). The formula was fitted to California and leaves out local soil, so do not plan by it.'),
@@ -405,17 +312,16 @@ const PANEL = { week: weekPanel, famous: famousPanel, whatif: whatPanel };
 function modeLabels() {
   const quakeDots = S.mode === 'week' || S.mode === 'famous' || !!S.scenario;
   globe.show(globe.quakes, quakeDots);
-  if (S.waves) return;
   if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: fameSize(q.mag), click: () => showQuake(q) })));
   else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('fault'), click: () => showScenario(w) })));
   else if (S.mode === 'week') labels.pin([]);
 }
 /** The time bar is only there when there is time to move through. */
 function modeTime() {
-  const on = S.mode === 'week' || !!S.waves;
+  const on = S.mode === 'week';
   $('time').hidden = !on;
   app.dataset.time = on;
-  if (S.mode === 'week' && !S.waves) weekTime();
+  if (on) weekTime();
 }
 /** The stylesheet fades the mode's colours. The time bar and the sky are drawn, and the browser's own bar is a tag, so they have to be told. */
 function fade(until) {
@@ -454,7 +360,7 @@ $('grip').addEventListener('click', () => { const tall = app.dataset.tall !== 't
   $('grip').addEventListener('pointerdown', e => { y0 = e.clientY; $('grip').setPointerCapture(e.pointerId); });
   $('grip').addEventListener('pointerup', e => { const d = e.clientY - y0; if (Math.abs(d) > 24) { app.dataset.tall = d < 0; $('grip').setAttribute('aria-expanded', String(d < 0)); $('grip').addEventListener('click', ev => ev.stopImmediatePropagation(), { once: true, capture: true }); } });
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement !== $('find-text')) S.waves ? leaveWaves() : dismiss(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement !== $('find-text')) dismiss(); });
 
 /* ================= the globe's own controls ================= */
 for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', act);
@@ -474,29 +380,22 @@ globe.on.hover = (p, x, y) => {
 };
 globe.on.drawn = now => {
   labels.drawn(now);
-  if (S.sel?.lat != null && !S.waves) {
+  if (S.sel?.lat != null) {
     const p = !globe.landing && globe.project(S.sel.lat, S.sel.lon);
     $('ping').hidden = !p;
     if (p) { $('ping').style.transform = `translate(${p.x}px,${p.y}px)`; $('ping').style.setProperty('--r', `${(S.sel.r * globe.dotZoom() + 6).toFixed(1)}px`); }
   }
 };
 globe.on.frame = dt => {
-  if (!S.playing) return;
-  if (S.waves) {
-    if (globe.slice.k < 1) return;
-    const v = Math.min(1, (S.waves.T + (dt / 1000) * S.speed) / S.waves.end);
-    if (v >= 1) S.playing = false;
-    scrubWaves(v);
-  } else if (S.mode === 'week') {
-    const v = Math.min(1, S.week + dt / 16000);
-    if (v >= 1) S.playing = false;
-    setWeek(v);
-  }
+  if (!S.playing || S.mode !== 'week') return;
+  const v = Math.min(1, S.week + dt / 16000);
+  if (v >= 1) S.playing = false;
+  setWeek(v);
 };
 let cityRows = null;
 const loadCities = () => (cityRows ??= get('cities.json').catch(e => { cityRows = null; throw e; }));
 createSearch({ countries, loadCities, onPlace: showPlace, onError: () => openCard([el('p.title', { style: 'margin-top:4px' }, 'Your browser did not share a location'), el('p', null, 'Type your city in "Find a place" instead.')]) });
-phone.addEventListener('change', () => { layout(); if (S.mode === 'week' && !S.waves) weekTime(); });
+phone.addEventListener('change', () => { layout(); if (S.mode === 'week') weekTime(); });
 new ResizeObserver(layout).observe(cardBox);
 
 /* ================= data in ================= */
@@ -508,7 +407,7 @@ function load(feed, live) {
   S.live = live;
   // A refresh must not disturb what someone is looking at.
   if (same) { const q = S.quakes.find(x => x.id === same); if (q) S.sel.item = q; }
-  if (S.mode === 'week') { plotQuakes(); weekPanel(); if (!S.waves && !S.playing) weekTime(); }
+  if (S.mode === 'week') { plotQuakes(); weekPanel(); if (!S.playing) weekTime(); }
 }
 async function refresh() {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);

@@ -1,6 +1,6 @@
 # Quake Explorer
 
-A globe you can take apart. See this week's earthquakes, watch their waves cross the inside of the Earth, look back at famous quakes, and try big ones on real faults.
+A globe you can take apart. See this week's earthquakes and why they struck, look back at famous quakes, and try big ones on real faults.
 
 ## Run it
 
@@ -20,7 +20,7 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 | `src/globe.js`, `src/plates.js` | The 3D globe and its 52 plates |
 | `src/surface.js`, `src/sky.js` | How the ground, the glow and the stars behind the globe look |
 | `src/tiles.js`, `src/detail.js` | Which of NASA's map pieces a view needs, and loading them |
-| `src/waves.js`, `src/geo.js` | The science and the maths, without any page code |
+| `src/geo.js` | The science and the maths, without any page code |
 | `src/events.js` | Famous quakes, scenarios and the USGS shaking scale |
 | `src/labels.js`, `src/search.js`, `src/timeline.js` | Place names, "Find a place" and the time bar |
 | `data/` | The photo of the Earth, a map of its slopes, trimmed map data, and a saved week for when USGS can't be reached |
@@ -28,7 +28,7 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 
 ## Good to know
 
-- Wave speeds and shaking are simplified for teaching. Don't use them to judge real hazards.
+- Shaking is simplified for teaching. Don't use it to judge real hazards.
 - Mountains and trenches are lit to look steeper than they are, and the stars are only a backdrop, not a map of the real sky.
 - The facts in `src/events.js` were checked on 2026-12-21 against the USGS catalogue, NOAA and national agencies. Death tolls differ between sources.
 

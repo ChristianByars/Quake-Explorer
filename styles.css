@@ -45,14 +45,10 @@
   --shallow: #ff5a36;
   --middle: #ffc94d;
   --deep: #8fe0f5;
-  --p-wave: #ffc94d;
-  --s-wave: #8fe0f5;
   --crust: #a88465;
   --mantle-up: #452619;
   --mantle-mid: #7a4630;
   --mantle-low: #7c2c18;
-  --core-out: #d63f0c;
-  --core-in: #ffe6a6;
   --font: "National Park", system-ui, sans-serif;
   --corner: 4px;
   --side: 336px;
@@ -128,11 +124,6 @@ h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 div.label.pin { pointer-events: none; }
 button.label.pin::after { content: ""; position: absolute; inset: -8px 0; } /* 44 px to touch */
 .label.pin i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--on-solid); }
-.label.face { translate: -50% -50%; color: var(--label); font: 600 15px/1.2 var(--font); text-align: center; white-space: pre-line; }
-.label.face.source { width: 18px; height: 18px; border-radius: 50%; background: var(--label); border: 3px solid var(--outline); }
-.label.face.dark { color: var(--outline); text-shadow: 0 0 5px var(--label), 0 0 5px var(--label); }
-.label.face.p, .label.face.s { translate: 12px -50%; background: var(--p-wave); color: var(--outline); padding: 4px 9px; text-shadow: none; font-weight: 700; }
-.label.face.s { background: var(--s-wave); }
 
 #ping { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 #ping::before, #ping::after { content: ""; position: absolute; width: calc(2 * var(--r)); height: calc(2 * var(--r)); left: calc(-1 * var(--r) - 3px); top: calc(-1 * var(--r) - 3px); border-radius: 50%; border: 3px solid var(--ring); box-shadow: 0 0 0 2px var(--outline); }
@@ -149,7 +140,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #zoom .icon { border: 0; border-radius: 0; }
 #zoom .icon + .icon { border-top: 2px solid var(--edge); height: 50px; }
 #zoom .icon:focus-visible { outline-offset: -5px; }
-#back { position: absolute; left: 22px; bottom: 22px; }
 #find { position: absolute; left: 22px; top: 20px; display: flex; gap: 8px; z-index: 5; }
 #find input { width: 220px; height: 48px; border-radius: var(--corner); border: 2px solid var(--edge); background: var(--field); color: var(--on-field); padding: 0 14px; }
 #find input::placeholder { color: var(--on-field); opacity: .72; }
@@ -167,7 +157,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #card h2 { font-size: 18px; margin: 24px 0 4px; }
 #card .title { font: 700 27px/1.12 var(--font); margin: 10px 0 8px; text-wrap: balance; }
 #card .mag { display: block; font-size: 84px; color: var(--accent); }
-#card .solid { border: 0; background: var(--accent); color: var(--on-accent); margin: 18px 0 4px; }
 #card .choice { border-color: var(--on-card); }
 #card .choice[aria-pressed=true] { background: var(--on-card); border-color: var(--on-card); color: var(--card); }
 #card .rows .mag { font-size: 24px; display: inline; margin: 0; }
@@ -178,14 +167,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .ruler .at i { position: absolute; left: 26px; top: -11px; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--outline); }
 .ruler .at b { position: absolute; left: 56px; top: 7px; background: var(--card); padding: 4px 7px; font-size: 15px; }
 .ruler .at.low b { top: -31px; }
-.steps { list-style: none; margin: 14px -26px 0; padding: 0; }
-.steps li + li { border-top: 1px solid color-mix(in srgb, currentColor 32%, transparent); }
-.steps button { width: 100%; padding: 10px 26px; min-height: 44px; opacity: .8; line-height: 1.35; }
-.steps button:focus-visible { outline-offset: -4px; }
-.steps b { display: block; }
-.steps p { display: none; margin-top: 3px; }
-.steps [aria-current] { opacity: 1; background: var(--card-raise); }
-.steps [aria-current] p { display: block; }
 .shake { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 7px; }
 .shake li { display: grid; grid-template-columns: 46px 1fr; gap: 12px; line-height: 1.3; align-items: start; }
 .shake b { font: 800 16px/1 var(--font); color: var(--on-shake); text-align: center; padding: 8px 0; border-radius: var(--corner); }
@@ -207,7 +188,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .marks { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; font-size: 14px; line-height: 20px; pointer-events: none; }
 .marks span { position: absolute; white-space: nowrap; }
 #time output { font-weight: 700; font-size: 16px; line-height: 1.25; font-variant-numeric: tabular-nums; }
-#time output span { display: inline-block; min-width: 2ch; }
 
 /* ---------- hover: only with a real pointer, or it sticks after a tap ---------- */
 @media (hover: hover) {
@@ -216,9 +196,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .choice:not([aria-pressed=true]):hover { background: var(--panel-hover); }
   button.label.pin:hover { background: var(--accent); color: var(--on-accent); }
   .icon:hover, .solid:hover { background: var(--accent); color: var(--on-accent); }
-  #card .solid:hover { background: var(--on-card); color: var(--card); }
   #card .choice:not([aria-pressed=true]):hover { background: var(--card-raise); }
-  #card .rows button:hover, .steps button:not([aria-current]):hover { background: var(--card-raise); opacity: 1; }
+  #card .rows button:hover { background: var(--card-raise); }
   #play:hover { background: var(--ink); color: var(--panel); }
 }
 
@@ -234,7 +213,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #time { grid-area: 2 / 1; padding: 6px 16px; gap: 14px; grid-template-columns: 48px minmax(0, 1fr); }
   #time output { position: absolute; left: 12px; translate: 0 -100%; margin-top: -18px; background: var(--panel); padding: 5px 10px; font-size: 15px; align-self: start; }
   #time { position: relative; }
-  #app[data-waves] #time output { left: auto; right: 12px; }
   #sheet { grid-area: 3 / 1; display: flex; flex-direction: column; background: var(--panel); z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
   #mark { position: absolute; left: 16px; top: calc(14px + env(safe-area-inset-top)); padding: 0; background: none; pointer-events: none; }
   #grip { display: block; order: -1; height: 24px; width: 100%; position: relative; flex: none; }
@@ -243,8 +221,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #modes button { font-size: 18px; padding: 0 10px; white-space: nowrap; flex: none; }
   #modes button[aria-selected=true]::before { left: 10px; right: 10px; top: auto; bottom: 2px; width: auto; height: 5px; }
   #browse { padding: 4px 18px 24px; flex: 1; }
-  .rows, .steps { margin-inline: -18px; }
-  .rows button, .steps button { padding-inline: 18px; }
+  .rows { margin-inline: -18px; }
+  .rows button { padding-inline: 18px; }
   #card { width: auto; height: auto; flex: 1; padding: 16px 18px 28px; animation: none; }
   #app[data-card=true] #browse, #app[data-card=true] #modes { display: none; }
   #app[data-card=true] #sheet { background: var(--card); }
@@ -258,8 +236,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #zoom { left: auto; right: 12px; bottom: 12px; }
   #zoom .icon { width: 44px; height: 44px; }
   #zoom .icon + .icon { height: 46px; }
-  #back { left: 12px; bottom: 12px; }
-  .label.face:not(.p, .s, .source) { font-size: 12px; line-height: 1.1; }
 }
 @media (max-width: 480px) {
   /* The search box needs the whole row; the name stays for screen readers. */
