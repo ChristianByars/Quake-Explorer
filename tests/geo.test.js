@@ -169,14 +169,6 @@ test('stronger quakes have taller marks in the time bar', () => {
     near(g.weekMarks([{ mag, time: start }], start, end)[0].tall * 38, px, 0.7);
 });
 
-test('the 4.5 and 6 filters leave exactly the marks of those quakes', () => {
-  for (const min of [0, 4.5, 6]) {
-    const marks = g.weekMarks(week, start, end, min), kept = byTime(week.filter(q => q.mag >= min).map(q => q.time));
-    assert.deepEqual(byTime(marks.map(m => Math.round(start + m.at * (end - start)))), kept);
-  }
-  assert.equal(g.weekMarks([{ mag: 4.5, time: start }, { mag: 4.4, time: start }], start, end, 4.5).length, 1);
-});
-
 test('marks stay inside the week', () => {
   const at = times => g.weekMarks(times.map(time => ({ mag: 5, time })), start, end).map(m => m.at);
   assert.deepEqual(at([start, end]), [0, 1]);

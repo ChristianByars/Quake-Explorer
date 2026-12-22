@@ -49,9 +49,9 @@ export function createLabels(host, globe, { countries }) {
     const { W, H, inset } = globe.size();
     const box = [inset.left + 6, inset.top + 6, W - inset.right - 6, H - inset.bottom - 6];
     const zoom = Math.log2((globe.pxPerDegree() * 360) / 256);
-    // Nothing hides under a button.
+    // Nothing hides under a button or the colour key.
     const from = host.getBoundingClientRect();
-    const taken = [...host.parentElement.querySelectorAll('#zoom, #find')].filter(n => n.offsetParent).map(n => { const r = n.getBoundingClientRect(); return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top]; });
+    const taken = [...document.querySelectorAll('#zoom, #find, #key')].filter(n => n.offsetParent).map(n => { const r = n.getBoundingClientRect(); return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top]; });
     const keep = new Set(), said = new Set();
     // Nor does a name cover another pin's dot.
     const dots = pinned.filter(l => l.under).flatMap(l => { const p = globe.project(l.lat, l.lon), d = l.under * globe.dotZoom(); return p ? [{ l, x: p.x, y: p.y, d }] : []; });

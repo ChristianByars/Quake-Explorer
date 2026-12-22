@@ -118,9 +118,9 @@ export function touched(dots, x, y, slop) {
 const markHeight = M => Math.min(1, (2.7 * 1.58 ** (M - 2.5)) / 34);
 
 /**
- * The time bar's marks, one per quake of `min` or more in that week. `at` is when it struck, from 0 at the start of the week
+ * The time bar's marks, one per quake in that stretch. `at` is when it struck, from 0 at the start
  * to 1 at the end; `tall` is its height, up to 1.
  */
-export const weekMarks = (quakes, start, end, min = 0) => quakes
-  .filter(q => q.mag >= min && q.time >= start && q.time <= end)
+export const weekMarks = (quakes, start, end) => quakes
+  .filter(q => q.time >= start && q.time <= end)
   .map(q => ({ at: (q.time - start) / (end - start), tall: markHeight(q.mag) }));

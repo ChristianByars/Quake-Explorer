@@ -50,9 +50,8 @@
   --mantle-low: #7c2c18;
   --font: "National Park", system-ui, sans-serif;
   --corner: 4px;
-  --side: 336px;
+  --side: 380px;
   --bar: 72px;
-  --card-w: 380px;
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -67,28 +66,39 @@ p { margin: 0; }
 .rows [aria-current=true]:focus-visible { outline-color: var(--on-pick); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* Wide screens: list on the left, globe in the middle, details on the right, time along the bottom. */
-#app { position: fixed; inset: 0; display: grid; grid-template: auto auto minmax(0, 1fr) var(--bar) / var(--side) minmax(0, 1fr); }
+/* Wide screens: one panel on the left for the list or the details, the globe beside it, time along the bottom. */
+#app { position: fixed; inset: 0; display: grid; grid-template: auto auto auto minmax(0, 1fr) var(--bar) / var(--side) minmax(0, 1fr); }
 #app:not([data-time=true]) { --bar: 0px; }
 #sheet { display: contents; }
-#stage { grid-area: 1 / 2 / 4 / 3; position: relative; overflow: hidden; background: var(--backdrop); color: var(--edge); }
-#time { grid-area: 4 / 2; }
+#stage { grid-area: 1 / 2 / 5 / 3; position: relative; overflow: hidden; background: var(--backdrop); color: var(--edge); }
+#time { grid-area: 5 / 2; }
 #mark { grid-area: 1 / 1; }
-#modes { grid-area: 2 / 1; }
-#browse { grid-area: 3 / 1 / 5 / 2; }
+#find { grid-area: 2 / 1; }
+#modes { grid-area: 3 / 1; }
+#browse { grid-area: 4 / 1 / 6 / 2; }
+/* Details take the whole panel. The name stays for screen readers. */
+#app[data-card=true] :is(#find, #modes, #browse) { display: none; }
+#app[data-card=true] #mark { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 #grip { display: none; }
 
 .mag { font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
 
 /* ---------- left column ---------- */
-#mark, #modes, #browse { background: var(--panel); z-index: 2; }
+#mark, #find, #modes, #browse { background: var(--panel); z-index: 2; }
 #mark { margin: 0; padding: 22px 26px 0; font: 800 19px/1 var(--font); }
-#modes { padding: 20px 0 6px; display: flex; flex-direction: column; }
+#find { display: flex; gap: 8px; padding: 16px 26px 6px; }
+#find .box { position: relative; flex: 1; }
+#find input { width: 100%; height: 48px; border-radius: var(--corner); border: 2px solid var(--edge); background: var(--field); color: var(--on-field); padding: 0 46px 0 14px; appearance: none; }
+#find input::placeholder { color: var(--on-field); opacity: .72; }
+#find input::-webkit-search-cancel-button { display: none; }
+#find-clear { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-field); }
+#find-clear:focus-visible { outline-color: var(--on-field); outline-offset: -4px; }
+#modes { padding: 8px 0 6px; display: flex; flex-direction: column; }
 #modes button { position: relative; font: 600 23px/1 var(--font); padding: 0 26px; min-height: 44px; }
 #modes button[aria-selected=true] { font-weight: 800; }
 #modes button[aria-selected=true]::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 8px; background: var(--pick); }
 #modes button:focus-visible { outline-offset: -4px; }
-#browse { padding: 10px 26px 26px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--panel-line) transparent; }
+#browse { padding: 10px 26px 26px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--panel-line) transparent; overflow-anchor: none; outline: none; } /* src/main.js keeps the rows in place itself, as not every browser does */
 .lead { font-size: 19px; line-height: 1.38; margin: 6px 0 14px; text-wrap: pretty; }
 h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 .rows { list-style: none; margin: 0 -26px; padding: 0; }
@@ -98,13 +108,26 @@ h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 .rows button[aria-current=true] { background: var(--pick); color: var(--on-pick); }
 .rows .mag { font-size: 25px; }
 .rows small { display: block; font-size: 14.5px; opacity: .92; }
+.tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.tools > * { position: relative; }
+.tools .choice { width: 100%; padding-right: 34px; }
+.tools > *::after { content: ""; position: absolute; right: 16px; top: 50%; width: 9px; height: 9px; margin-top: -8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; rotate: 45deg; pointer-events: none; }
+.tools > [aria-expanded=true]::after { rotate: 225deg; margin-top: -2px; }
+select.choice { appearance: none; background: none; color: inherit; cursor: pointer; }
+select.choice option { background: var(--field); color: var(--on-field); }
+#filters { margin-bottom: 18px; }
+#filters h2 { margin: 16px 0 6px; font-size: 16px; }
+.count { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 6px 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.note { margin: 0 0 12px; line-height: 1.38; text-wrap: pretty; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
 .choice { min-height: 44px; padding: 0 14px; border-radius: var(--corner); border: 2px solid var(--ink); font-weight: 600; font-size: 15.5px; }
-.choice[aria-pressed=true] { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
+.choice[aria-pressed=true], .choice.on { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
 .key { display: grid; gap: 5px; margin: 8px 0 0; font-size: 15.5px; }
 .key span { display: grid; grid-template-columns: 25px 1fr; align-items: center; gap: 9px; }
 .key i { box-sizing: content-box; justify-self: center; width: var(--dot); height: var(--dot); border-radius: 50%; border: 2px solid var(--ink); } /* the colour is as wide as on the globe before zooming; the column fits the widest dot and its border */
-.key + .rows { margin-top: 14px; }
+#key { position: absolute; right: 22px; bottom: 22px; padding: 9px 13px 10px; border: 2px solid var(--edge); border-radius: var(--corner); background: var(--solid); color: var(--on-solid); pointer-events: none; }
+#key .key { margin: 0; }
+#browse .key { display: none; }
 .fine { font-size: 14px; line-height: 1.45; opacity: .92; margin-top: 22px; }
 .fine + .fine { margin-top: 4px; }
 .fine summary { width: fit-content; padding: 12px 0; cursor: pointer; font-weight: 600; }
@@ -143,20 +166,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #zoom .icon { border: 0; border-radius: 0; }
 #zoom .icon + .icon { border-top: 2px solid var(--edge); height: 50px; }
 #zoom .icon:focus-visible { outline-offset: -5px; }
-#find { position: absolute; left: 22px; top: 20px; display: flex; gap: 8px; z-index: 5; }
-#find input { width: 220px; height: 48px; border-radius: var(--corner); border: 2px solid var(--edge); background: var(--field); color: var(--on-field); padding: 0 14px; }
-#find input::placeholder { color: var(--on-field); opacity: .72; }
-#find-list { position: absolute; top: 54px; left: 0; width: 320px; max-width: calc(100vw - 32px); margin: 0; padding: 0; list-style: none; border-radius: var(--corner); background: var(--field); color: var(--on-field); border: 2px solid var(--edge); max-height: min(380px, 60vh); overflow: auto; }
-#find-list li { padding: 9px 14px; cursor: pointer; line-height: 1.25; }
-#find-list li + li { border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
-#find-list li[aria-selected=true] { background: var(--solid); color: var(--on-solid); }
-#find-list small { display: block; opacity: .92; font-size: 14px; }
 #fail { position: absolute; inset: auto 24px 40%; text-align: center; font-size: 19px; }
 
 /* ---------- card ---------- */
-#card { position: relative; outline: none; grid-area: 1 / 2 / 4 / 3; justify-self: end; width: var(--card-w); height: 100%; background: var(--card); color: var(--on-card); overflow-y: auto; overscroll-behavior: contain; padding: 22px 26px 30px; z-index: 3; scrollbar-width: thin; scrollbar-color: var(--card-raise) transparent; animation: slide .32s cubic-bezier(.2, .8, .2, 1); }
-@keyframes slide { from { transform: translateX(60px); opacity: 0; } }
-#card .close { position: sticky; top: 0; z-index: 2; float: right; margin: -4px -8px 4px 10px; border: 0; background: var(--card-raise); color: var(--on-card); }
+#card { position: relative; outline: none; grid-area: 1 / 1 / 6 / 2; background: var(--card); color: var(--on-card); overflow-y: auto; overscroll-behavior: contain; padding: 0 26px 30px; z-index: 3; scrollbar-width: thin; scrollbar-color: var(--card-raise) transparent; animation: slide .32s cubic-bezier(.2, .8, .2, 1); }
+@keyframes slide { from { transform: translateX(-40px); opacity: 0; } }
+/* Stays in reach while the details scroll under it. */
+.back { position: sticky; top: 0; z-index: 2; margin: 0 -26px; padding: 14px 18px 6px; background: var(--card); }
+.back button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border-radius: var(--corner); font-weight: 700; }
 #card h2 { font-size: 18px; margin: 24px 0 4px; }
 #card .title { font: 700 27px/1.12 var(--font); margin: 10px 0 8px; text-wrap: balance; }
 #card .mag { display: block; font-size: 84px; color: var(--accent); }
@@ -189,15 +206,16 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 @media (hover: hover) {
   #modes button:not([aria-selected=true]):hover { background: var(--panel-hover); }
   .rows button:not([aria-current=true]):hover { background: var(--panel-hover); }
-  .choice:not([aria-pressed=true]):hover { background: var(--panel-hover); }
+  .choice:not([aria-pressed=true], .on):hover { background: var(--panel-hover); }
   button.label.pin:hover { background: var(--accent); color: var(--on-accent); }
+  .back button:hover { background: var(--card-raise); }
   .icon:hover, .solid:hover { background: var(--accent); color: var(--on-accent); }
   #card .rows button:hover { background: var(--card-raise); }
   #play:hover { background: var(--ink); color: var(--panel); }
 }
 
 /* ---------- narrow laptops ---------- */
-@media (max-width: 1180px) { :root { --side: 292px; --card-w: 340px; } #time { grid-template-columns: 48px minmax(0, 1fr) 120px; } }
+@media (max-width: 1180px) { :root { --side: 340px; } #time { grid-template-columns: 48px minmax(0, 1fr) 120px; } }
 
 /* ---------- phones and small tablets: globe on top, one sheet below ---------- */
 @media (max-width: 860px), (max-height: 480px) {
@@ -217,16 +235,19 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #browse { padding: 4px 18px 24px; flex: 1; }
   .rows { margin-inline: -18px; }
   .rows button { padding-inline: 18px; }
-  #card { width: auto; height: auto; flex: 1; padding: 16px 18px 28px; animation: none; }
-  #app[data-card=true] #browse, #app[data-card=true] #modes { display: none; }
+  #card { flex: 1; padding: 0 18px 28px; animation: none; }
+  .back { margin-inline: -18px; padding: 0 10px 2px; }
+  #key { display: none; }
+  #browse .key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; }
+  #browse .key span { grid-template-columns: auto 1fr; gap: 6px; }
   #app[data-card=true] #sheet { background: var(--card); }
   #app[data-card=true] #grip::before { background: var(--on-card); }
   #card .mag { font-size: 60px; }
   #card .title { font-size: 23px; margin-top: 6px; }
-  #find { left: auto; right: 12px; top: calc(8px + env(safe-area-inset-top)); }
-  #find input { width: 142px; }
-  #find:focus-within input { width: 190px; }
-  #find-list { left: auto; right: 0; }
+  /* The sheet is short, so the search lies over the globe, and stays there while details are open. */
+  #find, #app[data-card=true] #find { grid-area: auto; display: flex; position: absolute; right: 12px; top: calc(8px + env(safe-area-inset-top)); padding: 0; background: none; }
+  #find .box { width: 160px; }
+  #find:focus-within .box { width: 210px; }
   #zoom { left: auto; right: 12px; bottom: 12px; }
   #zoom .icon { width: 44px; height: 44px; }
   #zoom .icon + .icon { height: 46px; }
@@ -235,8 +256,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   /* The search box needs the whole row; the name stays for screen readers. */
   #mark { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #find { left: 12px; }
-  #find input, #find:focus-within input { flex: 1; width: auto; }
-  #find-list { left: 0; right: 0; width: auto; }
+  #find .box, #find:focus-within .box { width: auto; }
 }
 /* A phone on its side: globe on the left, the sheet as a column on the right. */
 @media (max-height: 480px) and (min-width: 560px) {
@@ -246,7 +266,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #grip { display: none; }
   #modes { padding-top: 10px; flex-wrap: wrap; }
   #mark { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #find { right: auto; left: calc(12px + env(safe-area-inset-left)); }
-  #find-list { right: auto; left: 0; }
+  #find, #app[data-card=true] #find { right: auto; left: calc(12px + env(safe-area-inset-left)); }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

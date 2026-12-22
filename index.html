@@ -22,26 +22,29 @@
     <div id="ping" hidden></div>
     <div id="line-tip" class="tip" hidden></div>
     <div id="tip" class="tip" hidden></div>
-    <form id="find" role="search" autocomplete="off">
-      <input id="find-text" type="search" placeholder="Find a place" aria-label="Find a place" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list">
-      <button type="button" id="near" class="solid">Near me</button>
-      <ul id="find-list" role="listbox" hidden></ul>
-    </form>
     <div id="zoom" role="group" aria-label="Zoom">
       <button type="button" class="icon" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" class="icon" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <button type="button" class="icon" id="zoom-home" aria-label="See the whole Earth"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M4.5 12h15M12 4.5c-5 5-5 10 0 15M12 4.5c5 5 5 10 0 15"/></svg></button>
     </div>
+    <div id="key"></div>
     <p id="fail" hidden></p>
   </main>
   <div id="sheet">
     <button type="button" id="grip" aria-label="Show more" aria-expanded="false"></button>
     <h1 id="mark">Quake Explorer</h1>
+    <form id="find" role="search" autocomplete="off">
+      <div class="box">
+        <input id="find-text" type="search" enterkeyhint="search" placeholder="Search" aria-label="Search earthquakes by place">
+        <button type="button" id="find-clear" aria-label="Empty the search box" hidden><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+      </div>
+      <button type="button" id="near" class="solid">Near me</button>
+    </form>
     <div id="modes" role="tablist" aria-label="What to explore">
       <button type="button" role="tab" data-mode="week" aria-controls="browse">This week</button>
       <button type="button" role="tab" data-mode="famous" aria-controls="browse">Famous quakes</button>
     </div>
-    <section id="browse" role="tabpanel" aria-live="off"></section>
+    <section id="browse" role="tabpanel" aria-label="Earthquakes" tabindex="-1"></section>
     <aside id="card" aria-label="Details" tabindex="-1" hidden></aside>
   </div>
   <div id="time">
@@ -49,6 +52,7 @@
     <div class="track"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" value="1000"><div class="days" aria-hidden="true"></div></div>
     <output></output>
   </div>
+  <p id="said" class="sr" role="status"></p>
 </div>
 </body>
 </html>

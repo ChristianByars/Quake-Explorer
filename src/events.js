@@ -3,7 +3,7 @@
 
 export const PLATE={AF:"African",AN:"Antarctic",SO:"Somali",IN:"Indian",AU:"Australian",EU:"Eurasian",NA:"North American",SA:"South American",NZ:"Nazca",PA:"Pacific",CO:"Cocos",CA:"Caribbean",AR:"Arabian",PS:"Philippine Sea",JF:"Juan de Fuca",SC:"Scotia",OK:"Okhotsk",AM:"Amur",YA:"Yangtze",SU:"Sunda",ON:"Okinawa",MA:"Mariana",BS:"Banda Sea",BH:"Bird's Head",MS:"Molucca Sea",TI:"Timor",CL:"Caroline",NB:"North Bismarck",SB:"South Bismarck",SS:"Solomon Sea",MN:"Manus",WL:"Woodlark",NH:"New Hebrides",CR:"Conway Reef",BR:"Balmoral Reef",FT:"Futuna",NI:"Niuafo'ou",TO:"Tonga",KE:"Kermadec",AP:"Altiplano",ND:"North Andes",PM:"Panama",RI:"Rivera",GP:"Galápagos",EA:"Easter",JZ:"Juan Fernández",SW:"South Sandwich",SL:"Shetland",AT:"Anatolian",AS:"Aegean Sea",BU:"Burma",MO:"Maoke"};
 
-export const HIST=[
+const HIST=[
  {n:"Valdivia, Chile",y:"May 22, 1960",M:9.5,lat:-38.14,lon:-73.41,d:25,f:"The strongest earthquake ever recorded. Its tsunami crossed the Pacific and struck Hawaii and Japan many hours later."},
  {n:"Prince William Sound, Alaska",y:"March 27, 1964",M:9.2,lat:60.91,lon:-147.34,d:25,f:"The strongest quake in US history. The ground shook for up to four and a half minutes."},
  {n:"Sumatra and the Andaman Islands",y:"December 26, 2004",M:9.1,lat:3.3,lon:95.98,d:30,f:"About 1,300 km of fault broke. The tsunami left about 228,000 people dead or missing in 14 countries."},

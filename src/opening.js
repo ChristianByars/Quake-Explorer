@@ -3,7 +3,7 @@
 const WAIT = 1500; // ms the plates wait for the images and the quake data, at most
 
 /**
- * `phone()` and `still()` say whether the screen is a small one, and whether the visitor asked for less motion.
+ * `still()` says whether the visitor asked for less motion.
  *
  * The steps `next` gives:
  * - `turn`: face away from the strongest quake, and turn to it while the plates fly
@@ -12,9 +12,9 @@ const WAIT = 1500; // ms the plates wait for the images and the quake data, at m
  * - `show`: the finished globe appears, in place of `start` and `finish`
  * - `dots`: dots that came late fade in
  * - `travel`: go to the strongest quake
- * - `card`: open its card
+ * - `ring`: ring it, and mark its row in the list
  */
-export function createOpening({ phone, still }) {
+export function createOpening({ still }) {
   const has = { images: false, data: false, acted: false };
   let since = null, stage = 'wait', dotted = false, there = false; // dotted: the dots are on their way in or shown. there: the globe has gone to the strongest quake.
 
@@ -29,10 +29,9 @@ export function createOpening({ phone, still }) {
     there = led;
     return led ? ['turn', 'start'] : ['start'];
   }
-  /** The last step, on screens with room for it. */
   function last() {
     stage = 'over';
-    return phone() ? [] : ['card'];
+    return ['ring'];
   }
 
   return {
