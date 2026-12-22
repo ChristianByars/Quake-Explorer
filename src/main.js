@@ -242,7 +242,7 @@ function weekTime() {
   if (!S.end) return;
   const marks = [], d = new Date(S.start);
   d.setHours(24, 0, 0, 0);
-  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) marks.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }), start: true });
+  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) marks.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }) });
   time.show({
     name: 'Time in the past week', marks, trace: drawWiggle,
     scrub: v => { S.playing = false; setWeek(v); },
