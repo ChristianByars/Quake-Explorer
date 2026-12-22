@@ -45,7 +45,41 @@ test('energy grows about 32 times per magnitude', () => {
 
 test('size words change exactly on the USGS class edges', () => {
   assert.deepEqual([3.9, 4, 5, 6, 7, 7.9, 8].map(g.sizeWord), ['Minor', 'Light', 'Moderate', 'Strong', 'Major', 'Major', 'Great']);
-  assert.deepEqual([69, 70, 299, 300].map(g.depthBand), ['shallow', 'middle', 'middle', 'deep']);
+});
+
+test('a colour step changes at 4, 5, 6 and 7, going by the magnitude as printed', () => {
+  const steps = mags => mags.map(g.magStep);
+  assert.deepEqual(steps([-0.5, 2.5, 3.9, 4, 4.9, 5, 5.9, 6, 6.9, 7, 9.5]), ['m3', 'm3', 'm3', 'm4', 'm4', 'm5', 'm5', 'm6', 'm6', 'm7', 'm7']);
+  // 3.94 is printed as 3.9, and 3.96 as 4.0.
+  assert.deepEqual(steps([3.94, 3.96, 4.96, 5.96, 6.94, 6.96]), ['m3', 'm4', 'm5', 'm6', 'm6', 'm7']);
+});
+
+test('dots are modest: 6 px wide at 2.5, 24 px at 9.5, and never outside that', () => {
+  const width = M => 2 * g.dotSize(M);
+  for (const [mag, px] of [[2.5, 6], [5, 12.4], [7.1, 17.8], [9.5, 24]]) near(width(mag), px, 0.05);
+  for (const mag of [-1, 0, 2.4]) assert.equal(width(mag), 6);
+  for (const mag of [9.6, 12]) assert.equal(width(mag), 24);
+  for (let mag = 0; mag < 10; mag += 0.1) assert.ok(width(mag + 0.1) >= width(mag), `the dot shrinks after ${mag}`);
+});
+
+test('a press finds every dot it lands on, the easiest one to hit first', () => {
+  const names = (dots, x, y, slop = 8) => g.touched(dots, x, y, slop).map(d => d.name);
+  const big = { name: 'big', x: 0, y: 0, r: 9 }, small = { name: 'small', x: 1, y: 0, r: 4 }, under = { name: 'under', x: 1, y: 1, r: 3 };
+  assert.deepEqual(names([big], 2, 0), ['big']);
+  assert.deepEqual(names([big, small], 1, 0), ['small', 'big']);
+  // One that is completely covered is still found.
+  assert.deepEqual(names([big, under, small], 1, 0).sort(), ['big', 'small', 'under']);
+  // Pressing the bare part of a big dot is not pressing the small one on it.
+  assert.deepEqual(names([big, { ...small, x: 5, r: 3 }], 1, 0), ['big']);
+});
+
+test('a press just beside a dot finds it, and what overlaps it there', () => {
+  const at = (name, x) => ({ name, x, y: 0, r: 3 }), names = (dots, x, slop = 8) => g.touched(dots, x, 0, slop).map(d => d.name);
+  assert.deepEqual(names([at('a', 0)], 10), ['a']);
+  assert.deepEqual(names([at('a', 0)], 12), []);
+  assert.deepEqual(names([at('a', 0), at('twin', -1)], 10), ['a', 'twin']);
+  assert.deepEqual(names([at('a', 0), at('far', 20)], 9), ['a']);
+  assert.deepEqual(names([], 0), []);
 });
 
 test('wording: ago, big and span', () => {
@@ -72,7 +106,7 @@ test('the time bar has exactly one mark per quake, at the moment it struck', () 
   byTime(marks.map(m => start + m.at * (end - start))).forEach((t, i) => near(t, times[i], 1));
 });
 
-test('stronger quakes have taller marks, on the scale of the dots on the globe', () => {
+test('stronger quakes have taller marks in the time bar', () => {
   const at = Object.fromEntries(week.map(q => [q.time, q.mag])); // no two quakes in this week share a moment
   const marks = g.weekMarks(week, start, end).map(m => ({ ...m, mag: at[Math.round(start + m.at * (end - start))] })).sort((a, b) => a.mag - b.mag);
   assert.equal(marks.at(-1).mag, 7.1);

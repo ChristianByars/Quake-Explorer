@@ -55,7 +55,8 @@ export function sizeWord(M) {
   return M >= 8 ? 'Great' : M >= 7 ? 'Major' : M >= 6 ? 'Strong' : M >= 5 ? 'Moderate' : M >= 4 ? 'Light' : 'Minor';
 }
 
-export const depthBand = km => (km < 70 ? 'shallow' : km < 300 ? 'middle' : 'deep');
+/** The colour step of a quake's dot, from 'm3' (under 4) to 'm7' (7 and up), going by the magnitude as the page prints it. */
+export const magStep = M => 'm' + Math.max(3, Math.min(7, Math.floor(+M.toFixed(1))));
 
 export function big(n) {
   const two = x => String(+x.toPrecision(2));
@@ -78,9 +79,26 @@ export function span(km) {
   return `${r(km).toLocaleString('en-US')} km (${r(km * 0.6214).toLocaleString('en-US')} miles)`;
 }
 
-const WIDEST = 34;
-/** Size of a quake's dot on the week's globe, in pixels. The time bar's marks use the same scale. */
-export const dotSize = M => Math.min(WIDEST, 2.7 * 1.58 ** (M - 2.5));
+/** Half the width of a quake's dot, in pixels before zooming: from 3 at M2.5 up to 12 at M9.5, and held there outside that. */
+export const dotSize = M => 3 + (9 * (Math.max(2.5, Math.min(9.5, M)) - 2.5)) / 7;
+
+/**
+ * The dots a press lands on, the easiest one to hit first. `dots` are [{x, y, r}] in screen pixels. A press up to `slop` pixels
+ * outside a dot still counts, and is then taken as a press on its middle. The others have to be right under it, seen or not.
+ */
+export function touched(dots, x, y, slop) {
+  const gap = (d, at) => Math.hypot(d.x - at.x, d.y - at.y);
+  const press = { x, y };
+  // Inside a dot beats near a dot; a small dot on top of a big one wins.
+  const score = d => { const g = gap(d, press); return g <= d.r ? d.r * 0.5 + g * 0.2 : 40 + g - d.r; };
+  const [first] = dots.filter(d => gap(d, press) <= d.r + slop).sort((a, b) => score(a) - score(b));
+  if (!first) return [];
+  const at = gap(first, press) <= first.r ? press : first;
+  return [first, ...dots.filter(d => d !== first && gap(d, at) <= d.r)];
+}
+
+/** How tall a quake's mark is in the time bar, up to 1. Steeper than the dots, so the strongest quakes stand out, and full height from about M8. */
+const markHeight = M => Math.min(1, (2.7 * 1.58 ** (M - 2.5)) / 34);
 
 /**
  * The time bar's marks, one per quake of `min` or more in that week. `at` is when it struck, from 0 at the start of the week
@@ -88,4 +106,4 @@ export const dotSize = M => Math.min(WIDEST, 2.7 * 1.58 ** (M - 2.5));
  */
 export const weekMarks = (quakes, start, end, min = 0) => quakes
   .filter(q => q.mag >= min && q.time >= start && q.time <= end)
-  .map(q => ({ at: (q.time - start) / (end - start), tall: dotSize(q.mag) / WIDEST }));
+  .map(q => ({ at: (q.time - start) / (end - start), tall: markHeight(q.mag) }));
