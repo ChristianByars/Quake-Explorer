@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FAMOUS } from '../src/events.js';
-import { ALL, filtersOn, results } from '../src/results.js';
+import { ALL, filtersOn, options, results } from '../src/results.js';
 
 const read = name => JSON.parse(readFileSync(new URL('../data/' + name, import.meta.url)));
 const DAY = 864e5, END = 1e12;
@@ -23,7 +23,7 @@ test('with nothing chosen, every quake of the week is there', () => {
   const found = inWeek();
   assert.equal(found.list.length, 400);
   assert.equal(found.total, 400);
-  assert.equal(found.near, null);
+  assert.equal(found.picked, null);
   assert.equal(found.face, null);
 });
 
@@ -59,10 +59,10 @@ test('felt: one report is enough', () => {
   assert.equal(left(quakes, { felt: false }).length, 4);
 });
 
-test('all filters and the search work together', () => {
+test('all filters and a picked place work together', () => {
   const right = { mag: 6, depth: 100, felt: 3, time: END - DAY / 2 };
   const quakes = [quake('Lima, Peru', right), quake('Lima, Ohio', right), quake('Weak, Peru', { ...right, mag: 4 }), quake('Shallow, Peru', { ...right, depth: 5 }), quake('Old, Peru', { ...right, time: END - 2 * DAY }), quake('Unfelt, Peru', { ...right, felt: null })];
-  const found = results({ quakes, end: END, text: 'peru', filters: { mag: 4.5, depth: 'middle', days: 1, felt: true } });
+  const found = results({ quakes, end: END, pick: { kind: 'area', name: 'Peru' }, filters: { mag: 4.5, depth: 'middle', days: 1, felt: true } });
   assert.deepEqual(names(found), ['Lima, Peru']);
   assert.equal(found.total, 6);
 });
@@ -105,154 +105,321 @@ test('only quakes up to the time bar\u2019s handle are shown; the rest still get
   assert.equal(at(4 / 7)[0].length, 2, 'a quake right at the handle has happened');
 });
 
-/* ---------- search by name ---------- */
+/* ---------- countries ---------- */
 
+const outlines = read('outlines.json');
 const places = [
   ...read('countries.json').map(([name, lat, lon]) => ({ name, lat, lon, country: true })),
   ...read('cities.json').map(([name, where, lat, lon]) => ({ name, where, lat, lon })),
 ];
-const search = (text, more) => inWeek({ text, places, ...more });
-/** Which of these quakes a search by name finds. */
-const finds = (text, ...all) => names(results({ quakes: all.map(place => quake(place)), end: END, text }));
+const country = name => ({ kind: 'country', name });
+/** The saved week with a place picked. */
+const picked = (pick, more) => inWeek({ pick, places, outlines, ...more });
 
-test('a word in the name narrows the week to those quakes', () => {
-  const found = search('alaska');
-  assert.equal(found.list.length, 197);
-  assert.ok(found.list.every(q => q.place.includes('Alaska')));
-  assert.equal(found.total, 400);
-  assert.equal(found.near, null);
+test('the site has an outline for every country it lists', () => {
+  const missing = places.filter(p => p.country && !outlines[p.name]?.some(ring => ring.length >= 2));
+  assert.deepEqual(missing, []);
 });
 
-test('capitals, accents and spaces around the text do not matter', () => {
-  assert.deepEqual(names(search('  ALASKA ')), names(search('alaska')));
-  assert.deepEqual(finds('pahala', '10 km NE of Pāhala, Hawaii'), ['10 km NE of Pāhala, Hawaii']);
-  assert.deepEqual(finds('Doğanşehir', '15 km NW of Dogansehir, Turkey'), ['15 km NW of Dogansehir, Turkey']);
+test('a country has the quakes in it, within 200 km of it, or named after it', () => {
+  // Counted from the unsimplified outlines by another program, on a map centred on each quake.
+  const counts = { 'United States': 241, Mexico: 23, Canada: 17, Chile: 10, Japan: 10, Fiji: 9, Tonga: 3, China: 3, France: 0, Brazil: 0, Australia: 0, 'United Kingdom': 0 };
+  for (const [name, count] of Object.entries(counts)) {
+    const found = picked(country(name));
+    assert.deepEqual([name, found.list.length, found.picked.count, found.picked.by], [name, count, count, 'outline']);
+  }
 });
 
-test('the start of any word matches, but not its middle', () => {
-  assert.deepEqual(finds('ala', 'Kodiak, Alaska', 'Guatemala'), ['Kodiak, Alaska']);
-  assert.deepEqual(finds('atlantic', 'northern Mid-Atlantic Ridge'), ['northern Mid-Atlantic Ridge']);
-  assert.deepEqual(finds('myanmar', 'Burma (Myanmar)'), ['Burma (Myanmar)']);
-  assert.deepEqual(finds('kodiak, al', 'Kodiak, Alaska', 'Kodiak'), ['Kodiak, Alaska']);
+test('the United States has Alaska and Hawaii, and leaves Puerto Rico to itself', () => {
+  const said = names(picked(country('United States')));
+  assert.ok(said.some(n => n.endsWith('Alaska')) && said.some(n => n.endsWith('Hawaii')));
+  assert.deepEqual(said.filter(n => n.endsWith('Puerto Rico')), []);
 });
 
-test('"California" and "Mexico" find what USGS writes as "CA" and "MX"', () => {
-  assert.equal(search('california').list.length, 19); // 18 end in CA, one is spelled out
-  assert.equal(search('mexico').list.length, 14); // 12 with the word, New Mexico among them, and 2 that end in MX
-  assert.deepEqual(finds('aguanga, california', '9 km NE of Aguanga, CA'), ['9 km NE of Aguanga, CA']);
-  assert.deepEqual(finds('aguanga, ca', '9 km NE of Aguanga, CA'), ['9 km NE of Aguanga, CA']);
-  assert.deepEqual(finds('california', 'Ca Mau, Vietnam'), [], 'only at the end of the name');
+test('a country has quakes near it that are named after a neighbour', () => {
+  for (const name of ['Canada', 'China', 'Chile']) assert.ok(names(picked(country(name))).some(n => !n.includes(name)), name);
 });
 
-test('blank text is no search', () => {
-  for (const text of ['', '   ']) assert.deepEqual([search(text).list.length, search(text).near, search(text).face], [400, null, null]);
+/** A made-up country between two latitudes and two longitudes. Outlines are stored as steps of a hundredth of a degree. */
+const box = (s, n, w, e) => [[w, s, e - w, 0, 0, n - s, w - e, 0].map(v => v * 100)];
+const land = [{ name: 'Land', lat: 0, lon: 0, country: true }];
+const inLand = (rings, ...at) => names(results({ quakes: at.map(([lat, lon]) => quake(`${lat}, ${lon}`, { lat, lon })), end: END, places: land, outlines: { Land: rings }, pick: country('Land') }));
+
+test('200 km from an outline counts and further does not', () => {
+  // One degree of latitude is 111.19 km, so 200 km is 1.799 degrees.
+  assert.deepEqual(inLand(box(0, 10, 0, 10), [5, 5], [11.79, 5], [11.81, 5], [-1.79, 5], [-1.81, 5]), ['5, 5', '11.79, 5', '-1.79, 5']);
 });
 
-/* ---------- search by a place nearby ---------- */
-
-test('a city that no quake is named after gives the quakes within 500 km of it, and says so', () => {
-  const found = search('tokyo');
-  assert.equal(found.near.place.name, 'Tokyo');
-  assert.equal(found.near.count, 1);
-  assert.equal(found.list.length, 1);
-  const angeles = search('los angeles');
-  assert.deepEqual([angeles.near.place.where, angeles.near.count, angeles.list.length], ['United States of America', 20, 20]);
+test('a hole in a country is outside it, and its edge counts as an outline', () => {
+  const rings = [...box(0, 30, 0, 30), ...box(10, 20, 10, 20)];
+  assert.deepEqual(inLand(rings, [15, 15], [11, 15], [5, 5]), ['11, 15', '5, 5']);
 });
 
-test('500 km from the place counts, further does not', () => {
-  const at = lat => quake(lat + '', { lat, lon: 20 }), here = [{ name: 'Here', lat: 0, lon: 20 }];
-  // One degree of latitude is 111.19 km.
-  assert.deepEqual(names(results({ quakes: [at(4.49), at(4.5)], end: END, text: 'here', places: here })), ['4.49']);
+test('an outline across the date line, cut in two there, is one country', () => {
+  const rings = [...box(-5, 5, 170, 180), ...box(-5, 5, -180, -170)];
+  assert.deepEqual(inLand(rings, [0, 175], [0, -175], [0, 180], [0, 168.3], [0, 168.1], [0, -168.3], [0, -168.1]), ['0, 175', '0, -175', '0, 180', '0, 168.3', '0, -168.3']);
+  assert.deepEqual(inLand(box(-5, 5, 178, 180), [0, -178.3], [0, -178.1]), ['0, -178.3'], 'measured across the line');
 });
 
-test('a place with nothing near it still says which place it is', () => {
-  const found = search('paris');
-  assert.deepEqual([found.near.place.where, found.near.count, found.list.length], ['France', 0, 0]);
-  assert.ok(Math.abs(found.face.lat - 48.87) < 0.1 && Math.abs(found.face.lon - 2.33) < 0.1, 'and the globe can face it');
+test('near a pole, the distance is over the ground and not over the map', () => {
+  // At 85 degrees north, 20 degrees of longitude are only 193 km, and straight over the pole is short.
+  assert.deepEqual(inLand(box(80, 85, 0, 10), [85, 30], [85, 40], [88, 5]), ['85, 30']);
+  assert.deepEqual(inLand(box(89, 90, -180, 180), [90, 0], [87.3, 77], [87.1, 77]), ['90, 0', '87.3, 77']);
 });
 
-test('a name that matches but is filtered out gives no quakes, not a nearby place', () => {
-  const found = search('alaska', { filters: { ...ALL, mag: 6 } });
-  assert.deepEqual([found.list.length, found.near, found.face], [0, null, null]);
+test('a long straight side along a parallel stays on it', () => {
+  // The shortest way between these corners would pass 4 degrees further north.
+  assert.deepEqual(inLand(box(40, 50, -120, -80), [51.7, -100], [51.9, -100]), ['51.7, -100']);
 });
 
-test('filters narrow the quakes near a place, but not the count of them', () => {
-  const found = search('los angeles', { filters: { ...ALL, depth: 'deep' } });
-  assert.deepEqual([found.near.count, found.list.length], [20, 0]);
+/** The names that count for a country. All these quakes are a little too far from its outline to count by distance. */
+const calledAfter = (name, lat, lon, ...all) => names(results({ quakes: all.map(place => quake(place, { lat, lon })), end: END, places, outlines, pick: country(name) }));
+
+test('words for a direction or a stretch around a country do not hide its name', () => {
+  assert.deepEqual(calledAfter('Japan', 30, 145, 'Japan region', 'northern Japan', 'off the east coast of Japan', '300 km E of Katsuura, Japan', 'Sea of Japan', 'Japan Trench'), ['Japan region', 'northern Japan', 'off the east coast of Japan', '300 km E of Katsuura, Japan']);
+  assert.deepEqual(calledAfter('Fiji', -24, 180, 'south of the Fiji Islands', 'Fiji region'), ['south of the Fiji Islands', 'Fiji region']);
+  assert.deepEqual(calledAfter('Mexico', 15, -108, '200 km W of Puebla, MX', 'off the coast of Jalisco, Mexico'), ['200 km W of Puebla, MX', 'off the coast of Jalisco, Mexico']);
+  assert.deepEqual(calledAfter('Myanmar', 15, 90, 'Burma (Myanmar)', 'Myanmar'), ['Burma (Myanmar)', 'Myanmar']);
 });
 
-test('before the quakes have loaded, a search says nothing about places', () => {
-  const found = results({ quakes: [], text: 'japan', places });
-  assert.deepEqual([found.near, found.face], [null, null]);
+test('a name that only contains a country is not named after it', () => {
+  assert.deepEqual(calledAfter('Mexico', 15, -108, 'Animas, New Mexico', 'Gulf of Mexico'), []);
+  assert.deepEqual(calledAfter('India', 0, 75, 'Mid-Indian Ridge', 'Southwest Indian Ridge'), []);
+  assert.deepEqual(calledAfter('South Africa', -40, 20, 'south of Africa'), []);
+  assert.deepEqual([calledAfter('Sudan', 9, 40, 'South Sudan'), calledAfter('South Sudan', 9, 40, 'South Sudan')], [[], ['South Sudan']]);
 });
 
-test('text that matches nothing finds nothing', () => {
-  const found = search('qqqq');
-  assert.deepEqual([found.list.length, found.marks.length, found.near, found.face, found.total], [0, 0, null, null, 400]);
+test('a name counts for a country only within 1,000 km of it', () => {
+  const quakes = [quake('Kermadec Islands, New Zealand', { lat: -29.25, lon: -177.9 }), quake('Lincolnton, Georgia', { lat: 33.8, lon: -82.5 }), quake('Marneuli, Georgia', { lat: 41.5, lon: 44.8 })];
+  const of = pick => names(results({ quakes, end: END, places, outlines, pick }));
+  assert.deepEqual(of(country('New Zealand')), ['Kermadec Islands, New Zealand']);
+  assert.deepEqual(of(country('Georgia')), ['Marneuli, Georgia']);
+  assert.deepEqual(of({ kind: 'area', name: 'Georgia' }), ['Lincolnton, Georgia'], 'the state is an area of its own');
 });
 
-test('which place is meant: the whole name first, then names that start that way, then later words, bigger places first', () => {
-  const best = (text, ...all) => results({ quakes: [quake('Elsewhere')], text, places: all.map(name => ({ name, lat: 0, lon: 0 })) }).near?.place.name;
-  assert.equal(best('york', 'New York', 'Yorkton', 'York'), 'York');
-  assert.equal(best('york', 'New York', 'Yorkton'), 'Yorkton');
-  assert.equal(best('york', 'New York', 'East York'), 'New York');
-  assert.equal(best('REYKJAVIK', 'Riga', 'Reykjavík'), 'Reykjavík');
-  assert.equal(best('aris', 'Paris'), undefined);
-  for (const [text, where] of [['london', 'United Kingdom'], ['reykjavik', 'Iceland']]) assert.equal(search(text).near.place.where, where);
+test('until the outlines are there, a country has the quakes named after it', () => {
+  const found = picked(country('Japan'), { outlines: null });
+  assert.deepEqual([found.list.length, found.picked], [9, { count: 9, by: 'name' }]); // 6 end in Japan, 3 in Japan region
+  assert.ok(found.face);
+});
+
+/* ---------- cities and areas ---------- */
+
+const city = (name, where) => ({ kind: 'city', ...places.find(p => p.name === name && p.where === where) });
+const area = name => ({ kind: 'area', name });
+
+test('an area has the quakes USGS names after it', () => {
+  const found = picked(area('Alaska'));
+  assert.deepEqual([found.list.length, found.total, found.picked], [197, 400, { count: 197, by: 'name' }]);
+  assert.ok(found.list.every(q => q.place.endsWith('Alaska')));
+  assert.equal(picked(area('California')).list.length, 19); // 18 end in CA, one is spelled out
+  assert.equal(picked(area('Mid-Atlantic Ridge')).list.length, 4); // northern, central and southern
+});
+
+test('a city has the quakes within 500 km that are named after it', () => {
+  const here = { kind: 'city', name: 'San José', lat: 10, lon: 20 };
+  const quakes = [quake('5 km N of San Jose, Peru', { lat: 10, lon: 20 }), quake('San Josef', { lat: 10, lon: 20 }), quake('9 km S of San José, Chile', { lat: 15, lon: 20 })];
+  const found = results({ quakes, end: END, pick: here });
+  assert.deepEqual([names(found), found.picked], [['5 km N of San Jose, Peru'], { count: 1, by: 'name' }]);
+});
+
+test('a city that no quake is named after has all within 500 km, and says so', () => {
+  const tokyo = picked(city('Tokyo', 'Japan'));
+  assert.deepEqual([tokyo.list.length, tokyo.picked], [1, { count: 1, by: 'distance' }]);
+  const angeles = picked(city('Los Angeles', 'United States of America'));
+  assert.deepEqual([angeles.list.length, angeles.picked], [20, { count: 20, by: 'distance' }]);
+});
+
+test('500 km from a city counts, further does not', () => {
+  const quakes = [4.49, 4.5].map(lat => quake(lat + '', { lat, lon: 20 })); // One degree of latitude is 111.19 km.
+  assert.deepEqual(names(results({ quakes, end: END, pick: { kind: 'city', name: 'Here', lat: 0, lon: 20 } })), ['4.49']);
+});
+
+test('filters and the time bar narrow a place, but not the count of its quakes', () => {
+  const canada = picked(country('Canada'), { filters: { ...ALL, mag: 6 } });
+  assert.deepEqual([canada.list.length, canada.picked.count, canada.face], [0, 17, null]);
+  const early = picked(country('Canada'), { at: 0 });
+  assert.deepEqual([early.list.length, early.marks.length, early.face], [0, 17, null]);
+});
+
+test('before the quakes have loaded, a picked place says nothing', () => {
+  for (const pick of [country('Japan'), city('Tokyo', 'Japan'), area('Alaska')]) {
+    const found = results({ quakes: [], places, outlines, pick });
+    assert.deepEqual([found.list, found.picked, found.face], [[], null, null]);
+  }
 });
 
 /* ---------- where the globe should face ---------- */
 
-const facing = (...at) => results({ quakes: at.map(([lat, lon]) => quake('Here', { lat, lon })), end: END, text: 'here' }).face;
+const facing = (...at) => results({ quakes: at.map(([lat, lon]) => quake('Here', { lat, lon })), end: END, pick: area('Here') }).face;
 const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not within ${tol} of ${b}`);
 
-test('matches close together: the globe faces the middle of them, with all of them in view', () => {
+test('quakes close together: the globe faces the middle of them, with all of them in view', () => {
   const face = facing([10, 20], [10, 40], [12, 30], [12, 30], [12, 30]);
   close(face.lon, 30, 0.5, 'longitude, however many are in one spot');
   assert.ok(face.km > 2200 && face.km < 4000, `${face.km} km for 2,190 km of quakes`);
 });
 
-test('matches on both sides of the date line are close together', () => {
+test('quakes on both sides of the date line are close together', () => {
   const face = facing([0, 175], [0, -175]);
   close(Math.abs(face.lon), 180, 0.5, 'longitude');
   close(face.lat, 0, 0.5, 'latitude');
   assert.ok(face.km < 2500, face.km);
 });
 
-test('one match is shown no closer than a city', () => {
+test('one quake is shown no closer than a city', () => {
   const face = facing([35, 140]);
   close(face.lat, 35, 1e-6, 'latitude');
   close(face.lon, 140, 1e-6, 'longitude');
   assert.equal(face.km, 2200);
 });
 
-test('matches that do not fit in one view leave the globe where it is', () => {
+test('quakes that do not fit in one view leave the globe where it is', () => {
   assert.equal(facing([-33, -71], [36, 140], [40, 20]), null);
   assert.equal(facing([0, 0], [0, 180]), null);
   assert.ok(facing([0, -55], [0, 55]), '110 degrees still fit');
   assert.equal(facing([0, -65], [0, 65]), null, '130 do not');
 });
 
-test('the real week: Alaska is one view, "islands" is not', () => {
-  const { lat, lon, km } = search('alaska').face;
-  assert.ok(lat > 50 && lat < 65 && (lon < -140 || lon > 170), `${lat}, ${lon}`);
-  assert.ok(km > 2200 && km < 8000, km);
-  assert.equal(search('islands').face, null);
+test('the real week: the United States is one view, and France is nowhere to go', () => {
+  const { lat, lon, km } = picked(country('United States')).face;
+  assert.ok(lat > 35 && lat < 65 && lon > -170 && lon < -110, `${lat}, ${lon}`);
+  assert.ok(km > 5000, km);
+  for (const pick of [country('France'), city('Paris', 'France')]) assert.deepEqual([picked(pick).list.length, picked(pick).face], [0, null]);
 });
 
 test('the globe faces the quakes that are shown, not the ones a filter hides', () => {
   const quakes = [quake('Here', { mag: 6, lat: 10, lon: 10 }), quake('Here', { lat: 10, lon: 60 })];
-  close(results({ quakes, end: END, text: 'here', filters: { ...ALL, mag: 6 } }).face.lon, 10, 1e-6, 'longitude');
+  close(results({ quakes, end: END, pick: area('Here'), filters: { ...ALL, mag: 6 } }).face.lon, 10, 1e-6, 'longitude');
 });
 
 /* ---------- famous quakes ---------- */
 
 test('famous quakes sort by their real dates and can be searched, without a time bar', () => {
-  const famous = more => names(results({ quakes: FAMOUS, places, ...more }));
+  const famous = more => names(results({ quakes: FAMOUS, places, outlines, ...more }));
   assert.deepEqual([famous().length, famous()[0], famous().at(-1)], [10, 'Kahramanmaraş, Turkey and Syria', 'San Francisco, California']);
   assert.deepEqual(famous().slice(1, 4), ['Gorkha, Nepal', 'Tōhoku, Japan', 'Haiti']);
   assert.equal(famous({ sort: 'strongest' })[0], 'Valdivia, Chile');
   assert.equal(famous({ sort: 'deepest' })[0], 'Deep under Bolivia');
-  assert.deepEqual(famous({ text: 'tohoku' }), ['Tōhoku, Japan']);
-  assert.deepEqual(famous({ text: 'kathmandu' }), ['Gorkha, Nepal'], 'near a city');
+  assert.deepEqual(famous({ pick: country('Japan') }), ['Tōhoku, Japan']);
+  assert.deepEqual(famous({ pick: country('Turkey') }), ['Kahramanmaraş, Turkey and Syria']);
+  assert.deepEqual(famous({ pick: city('Kathmandu', 'Nepal') }), ['Gorkha, Nepal'], 'near a city');
+});
+
+/* ---------- the options ---------- */
+
+/** What a search of the saved week offers. */
+const offers = (text, more) => options({ quakes: week, end, places, outlines, text, ...more });
+const brief = o => [o.name, o.kind, o.count];
+
+test('"united" offers the United States above the United Kingdom, with their quakes', () => {
+  const found = offers('united').map(brief);
+  assert.deepEqual(found[0], ['United States', 'country', 241]);
+  assert.deepEqual(found.slice(2), [['United Kingdom', 'country', 0], ['United Arab Emirates', 'country', 0]]);
+  assert.equal(found[1][0], 'United States Virgin Islands');
+});
+
+test('short names count as the whole name', () => {
+  for (const [text, name] of [['usa', 'United States'], ['US', 'United States'], ['U.S.', 'United States'], ['america', 'United States'], ['uk', 'United Kingdom'], ['britain', 'United Kingdom'], ['uae', 'United Arab Emirates']]) assert.equal(offers(text)[0].name, name, text);
+});
+
+test('other spellings of a country find it', () => {
+  for (const [text, name] of [['burma', 'Myanmar'], ['ivory coast', 'Côte d\'Ivoire'], ['fiji islands', 'Fiji'], ['east timor', 'Timor-Leste']]) assert.equal(offers(text)[0].name, name, text);
+});
+
+test('"chi" offers both Chile and China, however many cities near quakes start that way', () => {
+  const found = offers('chi');
+  assert.deepEqual(found.filter(o => o.kind === 'country').map(brief), [['Chile', 'country', 10], ['China', 'country', 3]]);
+  const counts = found.map(o => o.count);
+  assert.deepEqual([found.length, counts], [8, [...counts].sort((a, b) => b - a)]);
+});
+
+test('states, seas and other areas USGS names are offered', () => {
+  assert.deepEqual(brief(offers('alaska')[0]), ['Alaska', 'area', 197]);
+  assert.deepEqual(brief(offers('california')[0]), ['California', 'area', 19]);
+  const quakes = [quake('Banda Sea'), quake('central Mid-Atlantic Ridge'), quake('northern Mid-Atlantic Ridge'), quake('south of Africa')];
+  const said = text => options({ quakes, end: END, places, outlines, text }).filter(o => o.kind === 'area').map(brief);
+  assert.deepEqual(said('banda'), [['Banda Sea', 'area', 1]]);
+  assert.deepEqual(said('mid-atl'), [['Mid-Atlantic Ridge', 'area', 2]]);
+  assert.deepEqual(said('africa'), [['South of Africa', 'area', 1]]);
+  assert.deepEqual(said('alaska'), [], 'only when a quake is named after them');
+});
+
+test('an area that is also a country is offered once, as the country', () => {
+  for (const [text, name] of [['japan', 'Japan'], ['myanmar', 'Myanmar'], ['fiji', 'Fiji'], ['timor', 'Timor-Leste'], ['wallis', 'Wallis and Futuna Islands'], ['virgin', 'United States Virgin Islands']]) {
+    const found = offers(text).filter(o => o.kind !== 'city');
+    assert.deepEqual(found.filter(o => o.kind === 'area'), [], text);
+    assert.equal(found.filter(o => o.name === name).length, 1, text);
+  }
+});
+
+test('the two Georgias are offered apart', () => {
+  const quakes = [quake('Lincolnton, Georgia', { lat: 33.8, lon: -82.5 }), quake('Marneuli, Georgia', { lat: 41.5, lon: 44.8 })];
+  assert.deepEqual(options({ quakes, end: END, places, outlines, text: 'georgia' }).slice(0, 2).map(brief), [['Georgia', 'country', 1], ['Georgia', 'area', 1]]);
+});
+
+test('each city comes with its country', () => {
+  const found = offers('london').filter(o => o.name === 'London');
+  assert.deepEqual(found.map(o => o.where).sort(), ['Canada', 'United Kingdom', 'United States of America']);
+});
+
+test('capitals, accents, punctuation and spaces do not matter', () => {
+  assert.deepEqual(offers('  ALASKA '), offers('alaska'));
+  assert.equal(offers('reykjavik')[0].name, 'Reykjavík');
+  assert.equal(offers('Méxicó')[0].name, 'Mexico');
+  assert.equal(offers('cote divoire')[0].name, 'Côte d\'Ivoire');
+});
+
+test('text matches the start of a word, not its middle', () => {
+  assert.ok(offers('zealand').some(o => o.name === 'New Zealand'));
+  assert.ok(!offers('aris').some(o => o.name === 'Paris'));
+});
+
+test('blank text, and text that matches no place, offer nothing', () => {
+  for (const text of ['', '   ', 'qqqq']) assert.deepEqual(offers(text), []);
+});
+
+test('the best match first, then the most quakes, then the bigger place', () => {
+  const towns = (...all) => all.map(([name, lat]) => ({ name, where: 'Land', lat, lon: 0 }));
+  const order = (...all) => options({ quakes: [quake('Somewhere', { lat: 50 })], end: END, text: 'york', places: towns(...all) }).map(o => o.name);
+  assert.deepEqual(order(['New York', 50], ['Yorkton', 50], ['York', 0]), ['York', 'Yorkton', 'New York'], 'quakes do not beat a better match');
+  assert.deepEqual(order(['York Big', 0], ['York Small', 0], ['York Shaken', 50]), ['York Shaken', 'York Big', 'York Small']);
+});
+
+test('at most eight are offered, those with the most quakes among equal matches', () => {
+  const found = offers('a');
+  assert.equal(found.length, 8);
+  assert.deepEqual(brief(found[0]), ['United States', 'country', 241]); // America
+  assert.deepEqual(brief(found[1]), ['Alaska', 'area', 197]);
+});
+
+test('every option leads to a list as long as it says, whatever the filters and the time bar', () => {
+  const texts = [...'abcdefghijklmnoprstuvwyz', 'united', 'chi', 'new', 'san', 'south', 'islands', 'mex', 'tokyo'];
+  let checked = 0;
+  for (const more of [{}, { filters: { ...ALL, mag: 4.5 } }, { filters: { mag: 0, depth: 'middle', days: 3, felt: false }, at: 0.6 }, { at: 0.3 }, { outlines: null }]) {
+    for (const o of texts.flatMap(text => offers(text, more))) {
+      if (o.count === null) continue;
+      assert.equal(picked(o, more).list.length, o.count, `${o.name}, ${o.where}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 600, checked);
+});
+
+test('famous quakes have areas and counts of their own', () => {
+  const famous = text => options({ quakes: FAMOUS, places, outlines, text }).map(brief);
+  assert.deepEqual(famous('alaska')[0], ['Alaska', 'area', 1]);
+  assert.deepEqual(famous('united')[0], ['United States', 'country', 3]);
+  assert.deepEqual(famous('hawaii').filter(([, kind]) => kind === 'area'), []);
+});
+
+test('until the outlines are there, countries have no count, and stay ahead of cities', () => {
+  const found = offers('chi', { outlines: null });
+  assert.deepEqual(found.slice(0, 2).map(brief), [['Chile', 'country', null], ['China', 'country', null]]);
+  assert.deepEqual(offers('alaska', { outlines: null }).map(brief)[0], ['Alaska', 'area', 197]);
+});
+
+test('before the quakes have loaded, no option says "none"', () => {
+  const found = options({ quakes: [], places, outlines, text: 'united' });
+  assert.ok(found.length > 2 && found.every(o => o.count === null));
 });

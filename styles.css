@@ -68,7 +68,7 @@ p { margin: 0; }
 #mark { grid-area: 1 / 1; }
 #find { grid-area: 2 / 1; }
 #modes { grid-area: 3 / 1; }
-#browse { grid-area: 4 / 1 / 6 / 2; }
+#browse, #options { grid-area: 4 / 1 / 6 / 2; }
 /* Details take the whole panel. The name stays for screen readers. */
 #app[data-card=true] :is(#find, #modes, #browse) { display: none; }
 #app[data-card=true] #mark { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -77,7 +77,7 @@ p { margin: 0; }
 .mag { font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
 
 /* ---------- left column ---------- */
-#mark, #find, #modes, #browse { background: var(--panel); z-index: 2; }
+#mark, #find, #modes, #browse, #options { background: var(--panel); z-index: 2; }
 #mark { margin: 0; padding: 22px 26px 0; font: 600 19px/1 var(--font); }
 #find { display: flex; gap: 8px; padding: 16px 26px 6px; }
 #find .box { position: relative; flex: 1; }
@@ -89,17 +89,22 @@ p { margin: 0; }
 #modes { padding: 8px 0 6px; display: flex; flex-direction: column; }
 #modes button { position: relative; font: 500 23px/1 var(--font); padding: 0 26px; min-height: 44px; color: var(--quiet); }
 #modes button[aria-selected=true] { font-weight: 600; color: var(--ink); }
-#modes button[aria-selected=true]::before, .rows button[aria-current=true]::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 5px; background: var(--pick); }
+#modes button[aria-selected=true]::before, .rows :is([aria-current=true], [aria-selected=true])::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 5px; background: var(--pick); }
 #modes button:focus-visible { outline-offset: -4px; }
-#browse { padding: 10px 26px 26px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; overflow-anchor: none; outline: none; } /* src/main.js keeps the rows in place itself, as not every browser does */
+/* The places to pick lie over the list, which keeps its scroll position under them. */
+#options { z-index: 3; }
+#options:not([hidden]) ~ #browse { visibility: hidden; }
+#browse, #options { padding: 10px 26px 26px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; overflow-anchor: none; outline: none; } /* src/main.js keeps the rows in place itself, as not every browser does */
 .lead { font-size: 19px; line-height: 1.38; margin: 6px 0 14px; text-wrap: pretty; }
 h2 { font: 600 18px/1.2 var(--font); margin: 22px 0 6px; }
 .rows { list-style: none; margin: 0 -26px; padding: 0; font-variant-numeric: tabular-nums; }
 .rows li + li { border-top: 1px solid var(--line); }
-.rows button { position: relative; display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: center; width: 100%; padding: 9px 26px; min-height: 52px; line-height: 1.28; }
+.rows :is(button, [role=option]) { position: relative; display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: center; width: 100%; padding: 9px 26px; min-height: 52px; line-height: 1.28; }
 .rows button:focus-visible { outline-offset: -4px; }
-.rows button[aria-current=true] { background: var(--raise); }
-.rows button[aria-current=true]::before { top: 0; bottom: 0; }
+.rows :is([aria-current=true], [aria-selected=true]) { background: var(--raise); }
+.rows :is([aria-current=true], [aria-selected=true])::before { top: 0; bottom: 0; }
+.rows [role=option] { grid-template-columns: 1fr auto; cursor: pointer; }
+.rows .many { font-weight: 600; }
 .rows .mag { font-size: 25px; }
 .rows small { display: block; font-size: 14.5px; color: var(--quiet); }
 .tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
@@ -203,7 +208,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------- hover: only with a real pointer, or it sticks after a tap ---------- */
 @media (hover: hover) {
-  :is(#modes button:not([aria-selected=true]), .rows button, .back button):hover { background: var(--raise); }
+  :is(#modes button:not([aria-selected=true]), .rows :is(button, [role=option]), .back button):hover { background: var(--raise); }
   :is(.choice, .icon, .solid, .label.pin):hover { background: var(--control-hover); }
   :is(#play, .choice[aria-pressed=true], .choice.on):hover { background: var(--pick-hover); }
 }
@@ -228,7 +233,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #modes button[aria-selected=true]::before { left: 10px; right: 10px; top: auto; bottom: 2px; width: auto; height: 5px; }
   #browse { padding: 4px 18px 24px; flex: 1; }
   .rows { margin-inline: -18px; }
-  .rows button { padding-inline: 18px; }
+  .rows :is(button, [role=option]) { padding-inline: 18px; }
   #card { flex: 1; padding: 0 18px 28px; animation: none; }
   .back { margin-inline: -18px; padding: 0 10px 2px; }
   #key { display: none; }
@@ -243,6 +248,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #find :is(input, .solid):focus-visible { outline-offset: -3px; }
   #find .box { width: 160px; }
   #find:focus-within .box { width: 210px; }
+  /* So do the places to pick, right under the box. They scroll when the globe, or what the keyboard leaves in view, is too short for them. */
+  #options { --under: calc(62px + env(safe-area-inset-top)); --room: max(240px, 100dvh - var(--bar) - var(--peek, 38dvh) - var(--under) - 8px); position: absolute; grid-area: auto; top: var(--under); right: 12px; width: 320px; max-height: min(var(--room), var(--seen, 100dvh) - var(--under) - 8px); padding: 0 18px; border: 1px solid var(--line); border-radius: var(--corner); }
+  #options .note { margin: 14px 0; }
+  #options:not([hidden]) ~ #browse { visibility: visible; }
   #zoom { left: auto; right: 12px; bottom: 12px; }
   #zoom .icon { width: 44px; height: 44px; }
   #zoom .icon + .icon { height: 45px; }
@@ -252,6 +261,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #mark { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #find { left: 12px; }
   #find .box, #find:focus-within .box { width: auto; }
+  #options { left: 12px; width: auto; }
 }
 /* A phone on its side: globe on the left, the sheet as a column on the right. */
 @media (max-height: 480px) and (min-width: 560px) {
@@ -261,6 +271,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #grip { display: none; }
   #modes { padding-top: 10px; flex-wrap: wrap; }
   #mark { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #find, #app[data-card=true] #find { right: auto; left: calc(12px + env(safe-area-inset-left)); }
+  #find, #app[data-card=true] #find, #options { right: auto; left: calc(12px + env(safe-area-inset-left)); }
+  #options { --peek: 0px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
