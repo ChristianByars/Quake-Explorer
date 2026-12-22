@@ -236,7 +236,7 @@ function setWeek(v) {
 const famous = HIST.map(h => ({ famous: true, place: h.n, date: h.y, mag: h.M, lat: h.lat, lon: h.lon, depth: h.d, text: h.f }));
 function famousPanel() {
   browse.replaceChildren(
-    el('p.lead', null, 'Ten quakes that changed what we know. Pick one to see what happened and why it struck there.'),
+    el('p.lead', null, 'Ten quakes that changed what we know. Pick one to see what happened.'),
     key(),
     el('ul.rows', null, famous.map(quakeRow)),
   );
