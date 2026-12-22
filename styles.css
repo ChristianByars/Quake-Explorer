@@ -112,7 +112,8 @@ h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 
 /* ---------- on the globe ---------- */
 #globe, #labels { position: absolute; inset: 0; }
-#globe canvas { display: block; touch-action: none; cursor: grab; }
+#globe canvas { display: block; touch-action: none; cursor: grab; animation: appear .4s; }
+@keyframes appear { from { opacity: 0; } }
 #globe canvas:focus-visible { outline-offset: -5px; }
 #labels { pointer-events: none; overflow: hidden; }
 .label { position: absolute; left: 0; top: 0; white-space: nowrap; font: 500 13px/17px var(--font); will-change: transform; }

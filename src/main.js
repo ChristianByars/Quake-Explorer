@@ -2,6 +2,7 @@ import * as G from './geo.js';
 import { $, el, css, mag, row } from './dom.js';
 import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
+import { createOpening } from './opening.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
 import { PLATE, HIST } from './events.js';
@@ -9,7 +10,7 @@ import { PLATE, HIST } from './events.js';
 const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
 const DAY = 864e5;
 const app = $('app'), cardBox = $('card'), browse = $('browse');
-const phone = matchMedia('(max-width: 860px), (max-height: 480px)');
+const phone = matchMedia('(max-width: 860px), (max-height: 480px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const get = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
 const [plates, borders, edges, countries] = await Promise.all(['plates.json', 'borders.json', 'boundaries.json', 'countries.json'].map(get)).catch(e => {
@@ -26,7 +27,8 @@ try { globe = createGlobe($('globe'), { plates, borders, edges, phone: phone.mat
 }
 // Phones, and devices that can't take a picture that wide, get half-size copies.
 const small = phone.matches || globe.maxTexture < 5400 ? '-small' : '';
-globe.dress({ photo: `data/earth${small}.jpg`, slopes: `data/slopes${small}.jpg` });
+const opening = createOpening({ phone: () => phone.matches, still: () => calm.matches });
+globe.dress({ photo: `data/earth${small}.jpg`, slopes: `data/slopes${small}.jpg` }).then(() => opening.tell('images'));
 const labels = createLabels($('labels'), globe, { countries });
 const time = createTimeline($('time'));
 document.fonts.addEventListener('loadingdone', () => { labels.retype(); time.lay(); });
@@ -342,20 +344,46 @@ globe.on.drawn = now => {
     else lineTip.hidden = true;
   }
   if (S.sel?.lat != null) {
-    const p = !globe.landing && globe.project(S.sel.lat, S.sel.lon);
+    const p = globe.shown === 1 && globe.project(S.sel.lat, S.sel.lon);
     $('ping').hidden = !p;
     if (p) { $('ping').style.transform = `translate(${p.x}px,${p.y}px)`; $('ping').style.setProperty('--r', `${(S.sel.r * globe.dotZoom() + 6).toFixed(1)}px`); }
   }
 };
-globe.on.frame = dt => {
+globe.on.frame = (dt, now) => {
+  for (const step of opening.next(now, globe.busy)) OPENING[step]();
   if (!S.playing || S.mode !== 'week') return;
   const v = Math.min(1, S.week + dt / 16000);
   if (v >= 1) S.playing = false;
   setWeek(v);
 };
+
+/* ================= the opening ================= */
+/** The strongest quake of the week, if there was one, and the end view: a little nearer the equator where there is room for the card. */
+const strongest = () => S.quakes[0];
+const facing = q => [phone.matches ? q.lat : q.lat * 0.75, q.lon];
+/** How each step in src/opening.js is done. */
+const OPENING = {
+  turn() { const q = strongest(); if (q) { const [lat, lon] = facing(q); globe.turnTo({ lat: q.lat * 0.4, lon: G.wrap(q.lon - 60) }, { lat, lon }); } },
+  start: globe.start,
+  finish: globe.finish,
+  show: globe.show,
+  dots() { if (S.mode === 'week') globe.fadeDots(); },
+  travel() { if (strongest()) globe.travel(...facing(strongest()), 1e9); },
+  card() { if (strongest()) showQuake(strongest(), { fly: false }); },
+};
+/** The visitor takes over: from here on the opening only finishes what is on its way in. */
+function act() {
+  opening.tell('acted');
+  globe.halt();
+}
+globe.on.act = act;
+// These run ahead of whatever the press itself does. Mode buttons count only when they switch.
+app.addEventListener('click', e => { if (e.target.closest('#zoom button, #near, #modes [aria-selected=false], #play, .rows button, .label')) act(); }, true);
+$('time').addEventListener('input', act, true);
+
 let cityRows = null;
 const loadCities = () => (cityRows ??= get('cities.json').catch(e => { cityRows = null; throw e; }));
-createSearch({ countries, loadCities, onPlace: showPlace, onError: () => openCard([el('p.title', { style: 'margin-top:4px' }, 'Your browser did not share a location'), el('p', null, 'Type your city in "Find a place" instead.')]) });
+createSearch({ countries, loadCities, onPlace: p => { act(); showPlace(p); }, onError: () => openCard([el('p.title', { style: 'margin-top:4px' }, 'Your browser did not share a location'), el('p', null, 'Type your city in "Find a place" instead.')]) });
 phone.addEventListener('change', () => { layout(); if (S.mode === 'week') weekTime(); });
 new ResizeObserver(layout).observe(cardBox);
 
@@ -366,6 +394,7 @@ function load(feed, live) {
   S.end = feed.metadata?.generated || Date.now();
   S.start = S.end - 7 * DAY;
   S.live = live;
+  opening.tell('data');
   // A refresh must not disturb what someone is looking at.
   if (same) { const q = S.quakes.find(x => x.id === same); if (q) S.sel.item = q; }
   if (S.mode === 'week') { plotQuakes(); weekPanel(); weekTime(); }
@@ -384,11 +413,7 @@ async function refresh() {
 
 setMode('week', { quiet: true });
 layout();
+window.quakeExplorer = { globe, S }; // handy in the console, and for browser checks
 await refresh();
 setInterval(refresh, 5 * 60e3);
-if (S.quakes[0] && !S.sel && S.mode === 'week') {
-  if (phone.matches) globe.flyTo(S.quakes[0].lat, S.quakes[0].lon);
-  else { globe.view.lat = S.quakes[0].lat * 0.4; globe.view.lon = G.wrap(S.quakes[0].lon - 60); showQuake(S.quakes[0], { fly: false }); globe.flyTo(S.quakes[0].lat * 0.75, S.quakes[0].lon, 1e9); }
-}
 (window.requestIdleCallback || setTimeout)(() => loadCities().then(labels.setCities).catch(() => {}));
-window.quakeExplorer = { globe, S }; // handy in the console, and for browser checks

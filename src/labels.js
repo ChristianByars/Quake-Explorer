@@ -98,6 +98,8 @@ export function createLabels(host, globe, { countries }) {
     }
   }
   function drawn(now) {
+    if (globe.landing) return;
+    host.style.opacity = globe.shown; // names fade in with the lines and dots
     follow();
     clearTimeout(queued);
     if (now - last > 160) { last = now; choose(); }

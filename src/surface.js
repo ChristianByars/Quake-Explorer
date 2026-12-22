@@ -113,10 +113,10 @@ export function createGlow(colour) {
     new THREE.RingGeometry(0.99, 1 + WIDE, 180, 1),
     new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { tint: { value: colour } },
+      uniforms: { tint: { value: colour }, strength: { value: 1 } },
       vertexShader: 'varying float vR; void main(){ vR=length(position.xy); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform vec3 tint; varying float vR;
-        void main(){ float t=clamp((vR-1.)/${WIDE.toFixed(3)},0.,1.); gl_FragColor=vec4(mix(vec3(1.),tint,smoothstep(0.,.35,t)),.85*pow(1.-t,2.4));
+      fragmentShader: `uniform vec3 tint; uniform float strength; varying float vR;
+        void main(){ float t=clamp((vR-1.)/${WIDE.toFixed(3)},0.,1.); gl_FragColor=vec4(mix(vec3(1.),tint,smoothstep(0.,.35,t)),.85*strength*pow(1.-t,2.4));
           #include <colorspace_fragment>
         }`,
     }),
@@ -124,12 +124,12 @@ export function createGlow(colour) {
   mesh.renderOrder = -10;
   return {
     mesh,
-    /** far: the camera's distance from the middle of the Earth, in Earth radii. */
-    set(far, on) {
+    /** far: the camera's distance from the middle of the Earth, in Earth radii. strength: from 0 to 1. */
+    set(far, strength) {
       const edge = Math.sqrt(1 - 1 / (far * far)); // the circle where the line of sight just grazes the globe
       mesh.position.z = 1 / far;
       mesh.scale.set(edge, edge, 1);
-      mesh.visible = on;
+      mesh.material.uniforms.strength.value = strength;
     },
   };
 }

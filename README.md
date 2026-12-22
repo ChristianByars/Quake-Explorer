@@ -17,6 +17,7 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 |---|---|
 | `styles.css` | Layout, and every colour on the page, listed by job at the top |
 | `src/main.js` | The two modes, the detail cards and the live feed |
+| `src/opening.js` | What happens in which order when the site opens |
 | `src/globe.js`, `src/plates.js` | The 3D globe and its 52 plates |
 | `src/surface.js`, `src/sky.js` | How the ground, the glow and the stars behind the globe look |
 | `src/tiles.js`, `src/detail.js` | Which of NASA's map pieces a view needs, and loading them |
