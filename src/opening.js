@@ -16,20 +16,21 @@ const WAIT = 1500; // ms the plates wait for the images and the quake data, at m
  */
 export function createOpening({ phone, still }) {
   const has = { images: false, data: false, acted: false };
-  let since = null, stage = 'wait', dotted = false, there = false;
+  let since = null, stage = 'wait', dotted = false, there = false; // dotted: the dots are on their way in or shown. there: the globe has gone to the strongest quake.
 
   function begin() {
     const led = has.data && !has.acted;
     if (still()) {
       stage = 'after';
       dotted = has.data;
-      return led ? ['travel', 'show', ...card()] : ['show'];
+      return led ? ['travel', 'show', ...last()] : ['show'];
     }
     stage = 'flight';
     there = led;
     return led ? ['turn', 'start'] : ['start'];
   }
-  function card() {
+  /** The last step, on screens with room for it. */
+  function last() {
     stage = 'over';
     return phone() ? [] : ['card'];
   }
@@ -51,10 +52,10 @@ export function createOpening({ phone, still }) {
       const steps = [];
       if (!dotted) { dotted = true; steps.push('dots'); }
       if (has.acted) { stage = 'over'; return steps; }
-      if (still()) return [...steps, 'travel', ...card()];
+      if (still()) return [...steps, 'travel', ...last()];
       if (steps.length || busy) return steps;
       if (!there) { there = true; return ['travel']; }
-      return card();
+      return last();
     },
   };
 }

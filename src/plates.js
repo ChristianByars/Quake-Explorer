@@ -265,10 +265,10 @@ export function seamGeometry(plates, edges) {
 }
 
 /** Draws the seams, or just those between the pair of plates in `only`. */
-export function seamMaterial(tint, strength) {
+export function seamMaterial(tint) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { tint: { value: tint }, reach: { value: 0 }, strength: { value: strength }, only: { value: new THREE.Vector2(-1, -1) } },
+    uniforms: { tint: { value: tint }, reach: { value: 0 }, strength: { value: 1 }, only: { value: new THREE.Vector2(-1, -1) } },
     vertexShader: `attribute vec3 across; attribute vec2 pair; uniform float reach; uniform vec2 only;
       void main(){
         gl_Position=projectionMatrix*(modelViewMatrix*vec4(position*1.0003+across*reach,1.));

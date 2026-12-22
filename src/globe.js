@@ -55,7 +55,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     return { ...plate, mesh, strip };
   });
   const { geometry: ribbon, lines } = seamGeometry(pieces, edges);
-  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'), 0.72)), lit = new THREE.Mesh(ribbon, seamMaterial(colour('accent'), 1));
+  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'))), lit = new THREE.Mesh(ribbon, seamMaterial(colour('accent')));
   seams.renderOrder = 1;
   lit.renderOrder = 2;
   world.add(seams, lit);
@@ -70,42 +70,41 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   }
   const glow = createGlow(colour('air'));
   scene.add(glow.mesh);
-  /** The bundled images, once they have loaded, and whether they have yet to be hung on a globe that went ahead without them. */
-  let maps = {}, late = false;
-  /** Hands the images to the graphics card, which stops the page for a moment. */
-  function hang() {
-    for (const name in maps) { renderer.initTexture(maps[name]); ground3d.uniforms[name].value = maps[name]; }
+  /** The bundled images that have loaded, and how much of each shows: from 0, a plain sea colour, to 1. */
+  const maps = [];
+  /** Hands an image to the graphics card, which stops the page for a moment. */
+  function hang({ name, map }) {
+    renderer.initTexture(map);
+    ground3d.uniforms[name].value = map;
   }
-  /** How much of the images shows, from 0, a plain sea colour, to 1. */
-  function wear(much) {
-    for (const name in maps) ground3d.uniforms[name + 'On'].value = much;
+  function wear(image, much) {
+    image.worn = ground3d.uniforms[image.name + 'On'].value = much;
     dirty = true;
   }
   /**
-   * Loads the bundled images. Done once they are on the graphics card, or can't be had: then the globe stays plain, and everything else works.
-   * Images that miss the start wait until the plates have landed.
+   * Loads the bundled images. Done once they are ready to show, or can't be had: then the globe stays plain, and everything else works.
+   * Images that miss the start are left for `fadeIn`, which hangs each one once it is there and the plates have landed.
    */
   async function dress(urls) {
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    await Promise.all(Object.entries(urls).map(([name, url]) => loadMap(url, { colour: name === 'photo', anisotropy }).then(map => { maps[name] = map; }, () => {})));
+    await Promise.all(Object.entries(urls).map(([name, url]) => loadMap(url, { colour: name === 'photo', anisotropy }).then(map => { maps.push({ name, map, worn: 0 }); }, () => {})));
     await rehearsed;
-    if (waiting) {
-      hang();
-      wear(1);
-      rehearse();
-      wear(0);
-      await drawnUp();
-      if (waiting) return wear(1);
-    }
-    late = true;
+    if (!waiting) return;
+    maps.forEach(hang);
+    for (const m of maps) wear(m, 1);
+    rehearse();
+    for (const m of maps) wear(m, 0);
+    await drawnUp();
+    if (waiting) for (const m of maps) wear(m, 1);
   }
   /** Done once the graphics card has caught up with everything it was given. */
   function drawnUp() {
     const gl = renderer.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     return new Promise(done => {
+      // Without an answer the graphics card was lost, and there is nothing to wait for.
       const look = () => {
-        if (!gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) return requestAnimationFrame(look);
+        if (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.UNSIGNALED) return requestAnimationFrame(look);
         gl.deleteSync(mark);
         done();
       };
@@ -132,8 +131,8 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     world.add(borderLines);
   }
 
-  /** Lines keep the same width on screen, so they are updated whenever the view changes. */
-  function drawLines() {
+  /** Lines keep the same width on screen, so they are updated whenever the view changes. They and the dots also fade in. */
+  function setLines() {
     seams.material.uniforms.reach.value = SEAM / 2 / pxPerRad();
     lit.material.uniforms.reach.value = LIT / 2 / pxPerRad();
     borderLines.material.opacity = 0.4 * shown;
@@ -156,7 +155,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     line.set(-1, -1);
     quakes.mesh.geometry = oneDot;
     place();
-    drawLines();
+    setLines();
     renderer.render(scene, camera);
     quakes.mesh.geometry = dots;
     line.copy(pair);
@@ -165,7 +164,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   function draw() {
     raise();
     place();
-    drawLines();
+    setLines();
     renderer.render(scene, camera);
   }
 
@@ -218,8 +217,8 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
 
   /* ---------- camera ---------- */
   let W = 1, H = 1, dirty = true;
-  /** The opening: whether the plates have yet to start, how long they have flown (null once they have landed), and how far the rest, late dots and late images have faded in. */
-  let waiting = true, landing = 0, shown = 0, dotted = 1, worn = 0;
+  /** The opening: whether the plates have yet to start, how long they have flown (null once they have landed), and how far the rest and late dots have faded in. The rest starts just above 0. */
+  let waiting = true, landing = 0, shown = 0, dotted = 1;
   let frames = 0, jumped = false, rehearsalDone;
   const rehearsed = new Promise(done => { rehearsalDone = done; });
   const inset = { left: 0, right: 0, top: 0, bottom: 0 }, insetTo = { ...inset };
@@ -449,13 +448,15 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     waiting = false;
     landing = null;
     shown = 1;
-    jumped = dirty = true;
+    dirty = true;
   }
   /** One frame of whatever is fading in. */
   function fadeIn(dt) {
     const step = calm.matches ? 1 : dt / FADE_MS;
-    if (late && landing === null) { late = false; hang(); worn = 1e-3; }
-    if (worn > 0 && worn < 1) wear(worn = Math.min(1, worn + step));
+    if (landing === null) for (const m of maps) if (m.worn < 1) {
+      if (!m.worn) hang(m);
+      wear(m, Math.min(1, m.worn + step));
+    }
     if (shown > 0 && shown < 1) { shown = Math.min(1, shown + step); dirty = true; }
     if (dotted < 1) { dotted = Math.min(1, dotted + step); dirty = true; }
   }
@@ -533,7 +534,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     maxTexture: renderer.capabilities.maxTextureSize,
     /** Until the plates have landed. */
     get landing() { return landing !== null; },
-    /** Whether the opening has something under way: plates in the air, a turn or trip of its own, or a fade. */
+    /** Whether the opening has something under way: plates in the air, a turn or trip of its own, or dots and lines fading in. Images that fade in late hold nothing up. */
     get busy() { return (landing !== null && !waiting) || !!fly?.own || (shown > 0 && shown < 1) || dotted < 1; },
     /** How far names, dots, borders and plate lines have faded in, from 0 to 1. */
     get shown() { return shown; },
