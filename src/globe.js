@@ -172,7 +172,8 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     const z = markerZoom();
     quakes.mesh.material.uniforms.zoom.value = z;
   }
-  const markerZoom = () => Math.min(2.1, Math.max(0.8, (homeHeight() / view.h) ** 0.28 * Math.min(1, free() / 620 + 0.25)));
+  /** Dots grow by at most a third on the way in, from a size that is a little smaller on small screens. */
+  const markerZoom = () => Math.max(0.8, Math.min(4 / 3, (homeHeight() / view.h) ** 0.28) * Math.min(1, free() / 620 + 0.25));
 
   function screen(worldPoint) {
     const z = worldPoint.z;

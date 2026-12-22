@@ -48,6 +48,14 @@ test('size words change exactly on the USGS class edges', () => {
   assert.deepEqual([69, 70, 299, 300].map(g.depthBand), ['shallow', 'middle', 'middle', 'deep']);
 });
 
+test('dots are modest: 6 px wide at 2.5, 24 px at 9.5, and never outside that', () => {
+  const width = M => 2 * g.dotSize(M);
+  for (const [mag, px] of [[2.5, 6], [5, 12.4], [7.1, 17.8], [9.5, 24]]) near(width(mag), px, 0.05);
+  for (const mag of [-1, 0, 2.4]) assert.equal(width(mag), 6);
+  for (const mag of [9.6, 12]) assert.equal(width(mag), 24);
+  for (let mag = 0; mag < 10; mag += 0.1) assert.ok(width(mag + 0.1) >= width(mag), `the dot shrinks after ${mag}`);
+});
+
 test('wording: ago, big and span', () => {
   const now = 1e12;
   assert.equal(g.ago(now - 10e3, now), '1 minute ago');

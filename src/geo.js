@@ -78,9 +78,8 @@ export function span(km) {
   return `${r(km).toLocaleString('en-US')} km (${r(km * 0.6214).toLocaleString('en-US')} miles)`;
 }
 
-const WIDEST = 34;
-/** Size of a quake's dot on the week's globe, in pixels. */
-export const dotSize = M => Math.min(WIDEST, 2.7 * 1.58 ** (M - 2.5));
+/** Half the width of a quake's dot, in pixels before zooming: from 3 at M2.5 up to 12 at M9.5, and held there outside that. */
+export const dotSize = M => 3 + (9 * (Math.max(2.5, Math.min(9.5, M)) - 2.5)) / 7;
 
 /** How tall a quake's mark is in the time bar, up to 1. Steeper than the dots, so the strongest quakes stand out. */
 const markHeight = M => Math.min(1, (2.7 * 1.58 ** (M - 2.5)) / 34);

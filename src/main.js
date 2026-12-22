@@ -39,7 +39,6 @@ const S = {
 const M = (x, d = 1) => 'M' + x.toFixed(d);
 const plateName = code => (PLATE[code] || plates.find(p => p.id === code)?.name || code) + ' plate';
 const when = t => new Date(t).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const fameSize = m => 6 + (m - 7) * 5; // the week's scale would bury the map under ten giants
 
 /* ================= cards ================= */
 let closeCard = null, opener = null;
@@ -142,7 +141,7 @@ function showQuake(q, { fly = true } = {}) {
     el('h2', null, 'Why here'), ...whyHere(q.lat, q.lon),
     /^https:\/\//.test(q.url || '') && el('p', { style: 'margin-top:20px' }, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'Read the USGS report')),
   ], { onclose: clearSelection });
-  select(q, { lat: q.lat, lon: q.lon, r: q.famous ? fameSize(q.mag) : G.dotSize(q.mag) });
+  select(q, { lat: q.lat, lon: q.lon, r: G.dotSize(q.mag) });
   refreshCurrent();
 }
 function showPlate(p) {
@@ -184,7 +183,7 @@ function sizeQuakes() {
   globe.quakes.size(q => {
     if (q.mag < S.min || q.time > now) return 0;
     const fresh = full ? 0 : Math.max(0, 1 - (now - q.time) / (5 * 36e5));
-    return G.dotSize(q.mag) * (1 + 1.1 * fresh * fresh);
+    return G.dotSize(q.mag) * (1 + 0.4 * fresh * fresh);
   });
 }
 function plotQuakes() {
@@ -253,7 +252,7 @@ function famousPanel() {
 const FIRST_VIEW = { famous: [12, -120] };
 const PANEL = { week: weekPanel, famous: famousPanel };
 function modeLabels() {
-  if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: fameSize(q.mag), click: () => showQuake(q) })));
+  if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: G.dotSize(q.mag), click: () => showQuake(q) })));
   else labels.pin([]);
 }
 /** The time bar is only there when there is time to move through. */
@@ -277,7 +276,7 @@ function setMode(m, { quiet } = {}) {
   S.mode = app.dataset.mode = document.documentElement.dataset.mode = m;
   fade(performance.now() + 400);
   for (const b of $('modes').children) { const on = b.dataset.mode === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
-  if (m === 'famous') globe.quakes.set([...famous].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: fameSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
+  if (m === 'famous') globe.quakes.set([...famous].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
   else if (m === 'week') plotQuakes();
   PANEL[m]();
   browse.scrollTop = 0;
