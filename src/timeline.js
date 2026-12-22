@@ -1,56 +1,59 @@
 // The time bar: plays and scrubs through the past week.
 
+const THICK = 2; // pixels: the line, and each mark on it. styles.css makes the canvas this much wider than the week.
+
 export function createTimeline(root) {
   const canvas = root.querySelector('canvas'), range = root.querySelector('input'), play = root.querySelector('button');
-  const now = root.querySelector('output'), marks = root.querySelector('.marks');
+  const now = root.querySelector('output'), days = root.querySelector('.days');
   const css = getComputedStyle(document.documentElement);
   const ink = n => css.getPropertyValue('--' + n).trim();
-  let view = null;
+  let view = null, marks = [], chosen = 1;
 
   function paint() {
-    if (!view) return;
-    const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w) return;
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = w * dpr; canvas.height = h * dpr; }
-    const g = canvas.getContext('2d');
+    // The canvas hangs over each end of the week by half a mark, so the first and last are not cut in half.
+    const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth - THICK, h = canvas.clientHeight;
+    if (w <= 0) return;
+    const wide = Math.round((w + THICK) * dpr), high = Math.round(h * dpr);
+    if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
+    const g = canvas.getContext('2d'), snap = n => Math.round(n * dpr) / dpr, floor = h - THICK;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    const at = range.value / 1000;
-    const trace = view.trace(Math.ceil(w));
-    const line = (from, to, colour, width) => {
-      if (to <= from) return;
-      g.beginPath();
-      for (let i = Math.floor(from * w); i <= Math.ceil(to * w); i++) { const y = h / 2 + (trace[i] || 0) * h * 0.47; i === Math.floor(from * w) ? g.moveTo(i, y) : g.lineTo(i, y); }
-      g.strokeStyle = colour; g.lineWidth = width; g.lineJoin = 'round'; g.stroke();
+    g.clearRect(0, 0, w + THICK, h);
+    const x = at => snap(at * w);
+    const draw = (from, to, list, colour) => {
+      g.fillStyle = colour;
+      g.fillRect(x(from), floor, x(to) - x(from) + THICK, THICK);
+      for (const m of list) { const tall = snap(m.tall * floor); g.fillRect(x(m.at), floor - tall, THICK, tall); }
     };
-    line(at, 1, ink('panel-line'), 1.4);
-    line(0, at, ink('ink'), 1.6);
+    draw(chosen, 1, marks.filter(m => m.at > chosen), ink('panel-line'));
+    draw(0, chosen, marks.filter(m => m.at <= chosen), ink('ink'));
   }
-  function layMarks() {
-    marks.textContent = '';
+  function layDays() {
+    days.textContent = '';
     let edge = -1e9;
-    const w = marks.clientWidth;
-    for (const m of view.marks) {
+    const w = days.clientWidth;
+    for (const day of view.days) {
       const s = document.createElement('span');
-      s.textContent = m.text;
-      marks.append(s);
-      const x = m.at * w + 4;
+      s.textContent = day.text;
+      days.append(s);
+      const x = day.at * w + 4;
       if (x < edge + 10) { s.remove(); continue; }
       s.style.left = x + 'px';
       edge = x + s.offsetWidth;
     }
   }
-  new ResizeObserver(() => { if (view) { layMarks(); paint(); } }).observe(canvas);
-  range.addEventListener('input', () => { view?.scrub(range.value / 1000); paint(); });
+  new ResizeObserver(() => { if (view) { layDays(); paint(); } }).observe(canvas);
+  range.addEventListener('input', () => view?.scrub(range.value / 1000));
   play.addEventListener('click', () => view?.play());
 
   return {
-    /** view: { name, marks: [{at, text}], trace(width), scrub(v), play() } */
-    show(next) { view = next; range.setAttribute('aria-label', next.name); layMarks(); paint(); },
-    set(v, text) { range.value = Math.round(v * 1000); range.setAttribute('aria-valuetext', text); if (now.textContent !== text) now.textContent = text; paint(); },
+    /** view: { name, days: [{at, text}], scrub(v), play() } */
+    show(next) { view = next; range.setAttribute('aria-label', next.name); layDays(); },
+    /** One mark per quake: [{at, tall}], both from 0 to 1. */
+    marks(list) { marks = list; paint(); },
+    set(v, text) { chosen = v; range.value = Math.round(v * 1000); range.setAttribute('aria-valuetext', text); if (now.textContent !== text) now.textContent = text; paint(); },
     playing(on, label = on ? 'Pause' : 'Play') { play.dataset.on = on; play.querySelector('span').textContent = label; },
     paint,
     /** Places the words under the bar again, for when the font has changed. */
-    lay() { if (view) layMarks(); },
+    lay() { if (view) layDays(); },
   };
 }

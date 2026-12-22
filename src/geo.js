@@ -32,14 +32,6 @@ export function segmentDistance(lat, lon, lat1, lon1, lat2, lon2) {
   return distance(lat, lon, lat1 + (lat2 - lat1) * f, lon1 + wrap(lon2 - lon1) * f);
 }
 
-/** Distance in km to a fault trace given as [[lat, lon], ...]. */
-export function traceDistance(lat, lon, trace) {
-  let best = Infinity;
-  for (let i = 0; i + 1 < trace.length; i++)
-    best = Math.min(best, segmentDistance(lat, lon, ...trace[i], ...trace[i + 1]));
-  return best;
-}
-
 /** Nearest plate edge. `edges` rows are [isSubduction, "AF-AN", [lon, lat, lon, lat, ...]]. */
 export function nearestEdge(edges, lat, lon) {
   let best = { km: Infinity, subduction: false, pair: [] };
@@ -57,17 +49,6 @@ export function nearestEdge(edges, lat, lon) {
 /** Energy of a quake in tons of TNT (Gutenberg and Richter). */
 export const energyTons = M => 10 ** (1.5 * M + 4.8) / 4.184e9;
 export const HIROSHIMA_TONS = 15000;
-
-/** Mercalli intensity from magnitude, distance and depth (Bakun and Wentworth 1997). */
-export function intensity(M, km, depth) {
-  return Math.min(10, 3.67 + 1.17 * M - 3.19 * Math.log10(Math.max(1, Math.hypot(km, depth))));
-}
-
-/** How far away people would just notice it (intensity 3), in km. */
-export function feltRadius(M, depth) {
-  const r = 10 ** ((3.67 + 1.17 * M - 3) / 3.19);
-  return r > depth ? Math.sqrt(r * r - depth * depth) : 0;
-}
 
 /** USGS magnitude classes. */
 export function sizeWord(M) {
@@ -96,3 +77,15 @@ export function span(km) {
   const r = n => (n >= 100 ? Math.round(n / 10) * 10 : n >= 10 ? Math.round(n) : Math.max(1, Math.round(n)));
   return `${r(km).toLocaleString('en-US')} km (${r(km * 0.6214).toLocaleString('en-US')} miles)`;
 }
+
+const WIDEST = 34;
+/** Size of a quake's dot on the week's globe, in pixels. The time bar's marks use the same scale. */
+export const dotSize = M => Math.min(WIDEST, 2.7 * 1.58 ** (M - 2.5));
+
+/**
+ * The time bar's marks, one per quake of `min` or more in that week. `at` is when it struck, from 0 at the start of the week
+ * to 1 at the end; `tall` is its height, up to 1.
+ */
+export const weekMarks = (quakes, start, end, min = 0) => quakes
+  .filter(q => q.mag >= min && q.time >= start && q.time <= end)
+  .map(q => ({ at: (q.time - start) / (end - start), tall: dotSize(q.mag) / WIDEST }));

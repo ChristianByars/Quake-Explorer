@@ -10,14 +10,9 @@ import { tilesFor } from './tiles.js';
 const FOV = 28;
 const MIN_HEIGHT = 0.07; // closest the camera gets, in Earth radii
 const SEAM = 1.4; // width of a plate seam, in screen pixels
-const RING = 1.7; // half the width of a ring, in screen pixels
 const STILL = 200; // ms the view has to rest before sharper tiles are asked for
-/**
- * How far from the middle of the Earth things are drawn. The ground, dots and names are at 1, so clicks land on them.
- * Lines and filled areas sit as low as they can without sinking, or they slide off their place near the edge of a close view.
- * Marks (rings, faults and areas) share one height: they write no depth, so renderOrder decides which is on top.
- */
-const AT = { border: 1.0004, mark: 1.0006 };
+/** How far from the middle of the Earth borders are drawn: as low as they can sit without sinking, or they slide off their place near the edge of a close view. The ground, dots and names are at 1. */
+const BORDER = 1.0004;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -79,7 +74,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
         const dLon = row[i] / 100, dLat = row[i + 1] / 100;
         // A long straight border is drawn in short steps, or it would cut under the curve of the ground.
         const n = i ? Math.ceil(Math.hypot(dLon, dLat)) : 0;
-        for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) pts.push(...dir(lat + dLat * f, lon + dLon * f, AT.border));
+        for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) pts.push(...dir(lat + dLat * f, lon + dLon * f, BORDER));
         lon += dLon;
         lat += dLat;
       }
@@ -90,123 +85,12 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     world.add(borderLines);
   }
 
-  /* ---------- ribbons: lines with a real width, for rings and faults ---------- */
-  function ribbon(count, fill, order) {
-    const make = (color, o) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 6), 3).setUsage(THREE.DynamicDrawUsage));
-      const idx = [];
-      for (let i = 0; i + 1 < count; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
-      g.setIndex(idx);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
-      m.frustumCulled = false;
-      m.renderOrder = o;
-      m.visible = false;
-      return m;
-    };
-    return [make(colour('outline'), order), make(colour(fill), order + 1)];
-  }
-  function writeRing(meshes, n, angle, half) {
-    const u = new THREE.Vector3(0, 1, 0).cross(n);
-    if (u.lengthSq() < 1e-6) u.set(1, 0, 0);
-    u.normalize();
-    const w = n.clone().cross(u), p = new THREE.Vector3();
-    meshes.forEach((m, which) => {
-      const a = m.geometry.attributes.position, h = half * (which ? 1 : 1.9);
-      for (let k = 0; k < 181; k++) {
-        const th = (k / 180) * 2 * Math.PI;
-        for (let s = 0; s < 2; s++) {
-          const ang = Math.max(0, Math.min(Math.PI, angle + (s ? h : -h)));
-          p.copy(n).multiplyScalar(Math.cos(ang)).addScaledVector(u, Math.cos(th) * Math.sin(ang)).addScaledVector(w, Math.sin(th) * Math.sin(ang)).multiplyScalar(AT.mark);
-          a.setXYZ(k * 2 + s, p.x, p.y, p.z);
-        }
-      }
-      a.needsUpdate = true;
-    });
-  }
-  const rings = {};
-  function ring(name, fill, at, degrees) {
-    if (!rings[name]) {
-      rings[name] = ribbon(181, fill, 20);
-      world.add(...rings[name]);
-    }
-    const on = !!at && degrees > 0.02 && degrees < 179.9;
-    for (const m of rings[name]) m.on = on;
-    if (on) rings[name].spec = [V(dir(...at)), degrees * D];
-    dirty = true;
-  }
-  /** Lines keep the same width on screen, so they are rewritten whenever the view changes. */
+  /** Lines keep the same width on screen, so they are updated whenever the view changes. */
   function drawLines() {
     const landed = landing === null;
     borderLines.visible = seams.visible = landed;
     seams.material.uniforms.reach.value = SEAM / 2 / pxPerRad();
     pieces.forEach((p, i) => { seams.material.uniforms.lift.value[i] = p.up; p.strip.visible = landed && !p.up; });
-    felt.visible = !!feltAt && landed;
-    fault.redraw?.(3.2 / pxPerRad());
-    for (const r of Object.values(rings)) for (const m of r) m.visible = m.on && landed;
-    for (const r of Object.values(rings)) if (r[0].visible) writeRing(r, ...r.spec, RING / pxPerRad());
-  }
-
-  /* ---------- filled areas: where a quake was felt, how hard a city shakes ---------- */
-  const felt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: colour('accent'), transparent: true, opacity: 0.26, depthWrite: false }));
-  felt.renderOrder = 10;
-  felt.visible = false;
-  world.add(felt);
-  let feltAt = null;
-  function setFelt(at, km) {
-    feltAt = at && km > 5 ? { at, deg: km / RE / D } : null;
-    felt.visible = !!feltAt;
-    if (feltAt) {
-      const g = new THREE.SphereGeometry(AT.mark, 72, 24, 0, Math.PI * 2, 0, km / RE);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), V(dir(...at))));
-      felt.geometry.dispose();
-      felt.geometry = g;
-    }
-    dirty = true;
-  }
-
-  const fault = new THREE.Group();
-  world.add(fault);
-  /** Draws a fault line and a patch coloured by `shade(lat, lon)`, which returns a hex colour or null. */
-  function setFault(trace, shadeAt, reachDeg) {
-    for (const c of [...fault.children]) { c.geometry.dispose(); fault.remove(c); }
-    fault.redraw = null;
-    dirty = true;
-    if (!trace) return;
-    const pts = [];
-    for (let j = 0; j + 1 < trace.length; j++)
-      for (let k = 0; k < 8; k++) pts.push([0, 1].map(i => mix(trace[j][i], trace[j + 1][i], k / 8)));
-    pts.push(trace.at(-1));
-    const curve = pts.map(p => V(dir(...p)));
-    const sides = curve.map((p, i) => curve[Math.min(curve.length - 1, i + 1)].clone().sub(curve[Math.max(0, i - 1)]).cross(p).normalize());
-    fault.lines = ribbon(curve.length, 'fault', 24);
-    fault.lines.forEach(m => { m.visible = true; fault.add(m); });
-    fault.redraw = px => fault.lines.forEach((m, which) => {
-      const a = m.geometry.attributes.position, half = px * (which ? 1 : 1.8), r = AT.mark;
-      curve.forEach((p, i) => {
-        a.setXYZ(i * 2, ...p.clone().addScaledVector(sides[i], half).multiplyScalar(r).toArray());
-        a.setXYZ(i * 2 + 1, ...p.clone().addScaledVector(sides[i], -half).multiplyScalar(r).toArray());
-      });
-      a.needsUpdate = true;
-    });
-    const N = 150, mid = trace[Math.floor(trace.length / 2)], k = Math.max(0.25, Math.cos(mid[0] * D));
-    const pos = [], col = [], idx = [];
-    for (let i = 0; i <= N; i++)
-      for (let j = 0; j <= N; j++) {
-        const lat = Math.max(-88, Math.min(88, mid[0] + reachDeg * ((2 * i) / N - 1))), lon = mid[1] + (reachDeg / k) * ((2 * j) / N - 1);
-        const s = shadeAt(lat, lon);
-        pos.push(...dir(lat, lon, AT.mark));
-        const c = new THREE.Color(s ? s[0] : '#fff');
-        col.push(c.r, c.g, c.b, s ? s[1] : 0);
-        if (i < N && j < N) { const q = i * (N + 1) + j; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); }
-      }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-    g.setIndex(idx);
-    const patch = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
-    patch.renderOrder = 9;
-    fault.add(patch);
   }
 
   /* ---------- markers: always face you, sized in screen pixels ---------- */
@@ -238,7 +122,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
         items = list.map(it => ({ ...it, v: V(dir(it.lat, it.lon)) }));
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(items.flatMap(i => i.v.toArray()), 3));
-        g.setAttribute('tint', new THREE.Float32BufferAttribute(items.flatMap(i => { const c = i.tint[0] === '#' ? new THREE.Color(i.tint) : colour(i.tint); return [c.r, c.g, c.b]; }), 3));
+        g.setAttribute('tint', new THREE.Float32BufferAttribute(items.flatMap(i => { const c = colour(i.tint); return [c.r, c.g, c.b]; }), 3));
         g.setAttribute('size', new THREE.Float32BufferAttribute(items.map(i => i.r), 1));
         mesh.geometry.dispose();
         mesh.geometry = g;
@@ -274,7 +158,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   function place() {
     world.quaternion.setFromAxisAngle(X, view.lat * D).multiply(tmpQ.setFromAxisAngle(Y, -view.lon * D));
     world.updateMatrixWorld(true);
-    quakes.mesh.visible = quakes.on !== false && landing === null;
+    quakes.mesh.visible = landing === null;
     const h = view.h;
     camera.position.set(0, 0, 1 + h);
     camera.near = Math.max(0.01, h * 0.55);
@@ -524,13 +408,12 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
 
   return {
     canvas, on, pieces, quakes, view,
-    dress, flyTo, zoomBy, home, project, pick, ground, ring, setFelt, setFault,
+    dress, flyTo, zoomBy, home, project, pick, ground,
     pxPerDegree: () => pxPerRad() * D,
     dotZoom: () => markerZoom(),
     maxTexture: renderer.capabilities.maxTextureSize,
     get landing() { return landing !== null; },
     size: () => ({ W, H, inset: insetTo }),
-    feltRing(on = true) { ring('felt', 'accent', on && feltAt ? feltAt.at : null, feltAt?.deg); },
     setInset(i) {
       const wasHome = view.h > homeHeight() * 0.98;
       Object.assign(insetTo, i);
@@ -539,7 +422,6 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
       dirty = true;
     },
     lift(id) { for (const p of pieces) p.target = p.id === id ? Math.min(0.055, 0.03 + p.share * 0.1) : 0; },
-    show(set, yes) { set.on = yes; dirty = true; },
     redraw() { dirty = true; },
     /** Picks up the mode's colours from the stylesheet. */
     recolour() { sky.recolour(); dirty = true; },

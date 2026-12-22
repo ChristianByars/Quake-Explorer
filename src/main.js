@@ -4,7 +4,7 @@ import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
-import { PLATE, HIST, CITIES, WHAT, MMI, MMIC } from './events.js';
+import { PLATE, HIST } from './events.js';
 
 const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
 const DAY = 864e5;
@@ -34,12 +34,11 @@ document.fonts.addEventListener('loadingdone', () => { labels.retype(); time.lay
 
 const S = {
   mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0,
-  sel: null, week: 1, playing: false, scenario: null,
+  sel: null, week: 1, playing: false,
 };
 const M = (x, d = 1) => 'M' + x.toFixed(d);
 const plateName = code => (PLATE[code] || plates.find(p => p.id === code)?.name || code) + ' plate';
 const when = t => new Date(t).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const dotSize = m => Math.min(34, 2.7 * 1.58 ** (m - 2.5));
 const fameSize = m => 6 + (m - 7) * 5; // the week's scale would bury the map under ten giants
 
 /* ================= cards ================= */
@@ -119,15 +118,9 @@ function energyText(m) {
   const t = G.energyTons(m), bombs = t / G.HIROSHIMA_TONS;
   return `It let go as much energy as ${G.big(t)} tons of TNT${bombs >= 2 ? `, or ${G.big(bombs)} Hiroshima bombs` : ''}.`;
 }
-function feltText(m, d) {
-  const km = G.feltRadius(m, d);
-  return km > 5 ? `People could have noticed it up to about ${G.span(km)} away. That is the yellow circle on the globe.` : 'Too small or too deep for most people to notice.';
-}
 
 function select(item, at) {
   S.sel = item && { item, ...at };
-  globe.setFelt(at && at.felt ? [at.lat, at.lon] : null, at?.felt || 0);
-  globe.feltRing(!!at?.felt);
   $('ping').hidden = !item;
   globe.lift(null);
   globe.redraw();
@@ -137,18 +130,19 @@ function refreshCurrent() { for (const b of browse.querySelectorAll('.rows butto
 
 function showQuake(q, { fly = true } = {}) {
   clearCard();
-  const felt = G.feltRadius(q.mag, q.depth), tint = TINT[G.depthBand(q.depth)];
-  if (fly) globe.flyTo(q.lat, q.lon, Math.max(3200, Math.min(9000, felt * 5)));
+  const tint = TINT[G.depthBand(q.depth)];
+  // The bigger the quake, the wider the view.
+  if (fly) globe.flyTo(q.lat, q.lon, Math.max(3200, Math.min(9000, 3200 + (q.mag - 7) * 4000)));
   openCard([
     mag(q.mag), el('p.title', null, q.place),
     el('p.quiet', null, q.famous ? q.date : `${when(q.time)}, your time`),
     q.text && el('p', { style: 'margin-top:12px' }, q.text),
     el('h2', null, 'How deep'), ruler(q.depth, tint), el('p', null, depthText(q.depth)),
-    el('h2', null, `How strong: ${G.sizeWord(q.mag).toLowerCase()}`), el('p', null, energyText(q.mag)), el('p', { style: 'margin-top:8px' }, feltText(q.mag, q.depth)),
+    el('h2', null, `How strong: ${G.sizeWord(q.mag).toLowerCase()}`), el('p', null, energyText(q.mag)),
     el('h2', null, 'Why here'), ...whyHere(q.lat, q.lon),
     /^https:\/\//.test(q.url || '') && el('p', { style: 'margin-top:20px' }, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'Read the USGS report')),
   ], { onclose: clearSelection });
-  select(q, { lat: q.lat, lon: q.lon, felt, r: q.famous ? fameSize(q.mag) : dotSize(q.mag) });
+  select(q, { lat: q.lat, lon: q.lon, r: q.famous ? fameSize(q.mag) : G.dotSize(q.mag) });
   refreshCurrent();
 }
 function showPlate(p) {
@@ -190,17 +184,17 @@ function sizeQuakes() {
   globe.quakes.size(q => {
     if (q.mag < S.min || q.time > now) return 0;
     const fresh = full ? 0 : Math.max(0, 1 - (now - q.time) / (5 * 36e5));
-    return dotSize(q.mag) * (1 + 1.1 * fresh * fresh);
+    return G.dotSize(q.mag) * (1 + 1.1 * fresh * fresh);
   });
 }
 function plotQuakes() {
-  globe.quakes.set([...S.quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: dotSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
+  globe.quakes.set([...S.quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
   sizeQuakes();
 }
 function weekPanel() {
   const n = shown().length, top = S.quakes[0];
   if (!top) { browse.replaceChildren(el('p.lead', null, 'Loading this week\u2019s earthquakes.')); return; }
-  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); weekTrace(); } }, text);
+  const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); drawMarks(); } }, text);
   const at = browse.scrollTop;
   browse.replaceChildren(
     el('p.lead', null, `${S.quakes.length} earthquakes of 2.5 or more in the past seven days. Drag the globe, then press any dot.`),
@@ -224,32 +218,19 @@ const credits = () => el('p.fine', null,
   '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
   ', part of NASA\'s Earth Science Data and Information System (ESDIS). The stars are only a backdrop, not a map of the real sky.');
 
-// One pen line for the whole week: background hum, plus a burst for each quake sized by magnitude.
-let wiggle = null;
-function weekTrace() { wiggle = null; time.paint(); }
-function drawWiggle(n) {
-  if (wiggle?.length === n + 1) return wiggle;
-  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-  wiggle = Float32Array.from({ length: n + 1 }, (_, i) => (hash(i) - 0.5) * 0.05);
-  for (const q of S.quakes) {
-    if (q.mag < S.min) continue;
-    const x0 = Math.floor(((q.time - S.start) / (S.end - S.start)) * n), amp = Math.min(1, 0.05 * 1.9 ** (q.mag - 2.5)), len = 3 + 2.2 * (q.mag - 2.5) ** 2;
-    for (let d = 0; d < len && x0 + d <= n; d++) if (x0 + d >= 0) wiggle[x0 + d] += amp * Math.exp((-3 * d) / len) * (d % 2 ? -1 : 1) * (0.7 + 0.3 * hash(d + x0));
-  }
-  return wiggle.forEach((v, i) => { wiggle[i] = Math.max(-1, Math.min(1, v)); }), wiggle;
-}
+const drawMarks = () => time.marks(G.weekMarks(S.quakes, S.start, S.end, S.min));
 function weekTime() {
   if (!S.end) return;
-  const marks = [], d = new Date(S.start);
+  const days = [], d = new Date(S.start);
   d.setHours(24, 0, 0, 0);
-  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) marks.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }) });
+  for (; d.getTime() < S.end; d.setDate(d.getDate() + 1)) days.push({ at: (d.getTime() - S.start) / (S.end - S.start), text: d.toLocaleDateString([], phone.matches ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }) });
   time.show({
-    name: 'Time in the past week', marks, trace: drawWiggle,
+    name: 'Time in the past week', days,
     scrub: v => { S.playing = false; setWeek(v); },
     play: () => { S.playing = !S.playing; if (S.playing && S.week >= 1) S.week = 0; time.playing(S.playing); if (S.playing && !cardBox.hidden) dismiss(); },
   });
   setWeek(S.week);
-  weekTrace();
+  drawMarks();
 }
 function setWeek(v) {
   S.week = v;
@@ -268,53 +249,12 @@ function famousPanel() {
   refreshCurrent();
 }
 
-/* ================= what if ================= */
-const shakeAt = (w, lat, lon) => { const km = G.traceDistance(lat, lon, w.tr); return { km, mi: G.intensity(w.M, km, w.d) }; };
-function shakeColour(mi) {
-  const a = Math.min(9, Math.floor(mi)), f = Math.min(1, mi - a), hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-  const p = hex(MMIC[a]), q = hex(MMIC[a + 1]);
-  return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * f)).join(',')})`;
-}
-function whatPanel() {
-  browse.replaceChildren(
-    el('p.lead', null, 'What if a big fault broke today? These faults are real, and each size is one scientists think is possible there.'),
-    el('ul.rows', null, WHAT.map(w => { const r = row(w.M, w.n, w.s, () => showScenario(w)); r.firstChild.item = w; return r; })),
-  );
-  refreshCurrent();
-}
-function showScenario(w) {
-  clearCard();
-  S.scenario = w;
-  const mid = w.tr[Math.floor(w.tr.length / 2)];
-  const long = G.distance(...w.tr[0], ...w.tr.at(-1)) / 2, reach = (long + 10 ** ((3.67 + 1.17 * w.M - 3.5) / 3.19)) / 111;
-  const hits = CITIES.map(([name, lat, lon]) => ({ name, lat, lon, ...shakeAt(w, lat, lon) })).filter(c => c.mi >= 4 && c.km < 600).sort((a, b) => b.mi - a.mi).map(c => ({ ...c, level: Math.round(c.mi) }));
-  globe.flyTo(mid[0], mid[1], w.M >= 8.5 ? 2600 : w.M >= 7.8 ? 1500 : 1100);
-  globe.setFault(w.tr, (lat, lon) => { const { mi } = shakeAt(w, lat, lon); return mi < 3.5 ? null : [shakeColour(mi), Math.min(0.82, (mi - 3.5) * 0.9)]; }, reach);
-  openCard([
-    mag(w.M), el('p.title', null, w.n), el('p', null, w.f),
-    el('h2', null, 'Who would feel it'),
-    el('ul.shake', null, hits.map(c => el('li', null, el('b' + (c.level > 9 ? '.deep' : ''), { style: `background:${MMIC[c.level]}` }, MMI[c.level][0]), el('span', null, c.name, el('small', null, `${MMI[c.level][1]}. ${c.km < 10 ? 'Next to the fault' : G.span(c.km) + ' from the fault'}.`))))),
-    el('p.fine', null, 'I to X is the Mercalli scale, in the USGS ShakeMap colours. These are rough estimates from magnitude and distance (Bakun and Wentworth, 1997). The formula was fitted to California and leaves out local soil, so do not plan by it.'),
-  ], { onclose: () => { S.scenario = null; globe.setFault(null); clearSelection(); modeLabels(); } });
-  select(w, null);
-  $('ping').hidden = true;
-  globe.quakes.set(hits.map(c => ({ lat: c.lat, lon: c.lon, r: 5.5, tint: MMIC[c.level], item: { city: c.name, level: c.level } })));
-  globe.show(globe.quakes, true);
-  // Best-known cities first, so they keep their names when space is short.
-  const known = new Map(CITIES.map((c, i) => [c[0], i]));
-  labels.pin([...hits].sort((a, b) => known.get(a.name) - known.get(b.name)).map(c => ({ text: `${c.name} ${MMI[c.level][0]}`, lat: c.lat, lon: c.lon, under: 5.5, swatch: MMIC[c.level] })));
-  refreshCurrent();
-}
-
 /* ================= modes ================= */
-const FIRST_VIEW = { famous: [12, -120], whatif: [38, -112] };
-const PANEL = { week: weekPanel, famous: famousPanel, whatif: whatPanel };
+const FIRST_VIEW = { famous: [12, -120] };
+const PANEL = { week: weekPanel, famous: famousPanel };
 function modeLabels() {
-  const quakeDots = S.mode === 'week' || S.mode === 'famous' || !!S.scenario;
-  globe.show(globe.quakes, quakeDots);
   if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: fameSize(q.mag), click: () => showQuake(q) })));
-  else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('fault'), click: () => showScenario(w) })));
-  else if (S.mode === 'week') labels.pin([]);
+  else labels.pin([]);
 }
 /** The time bar is only there when there is time to move through. */
 function modeTime() {
@@ -366,14 +306,14 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented
 for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', act);
 globe.on.pick = p => {
   if (!p) return;
-  if (p.type === 'quake') { if (!p.item.city) showQuake(p.item); }
-  else if (p.plate && !S.scenario) showPlate(p.plate);
+  if (p.type === 'quake') showQuake(p.item);
+  else if (p.plate) showPlate(p.plate);
 };
 const tip = $('tip');
 globe.on.hover = (p, x, y) => {
   if (!p || p.type === 'ground') { tip.hidden = true; return; }
   const q = p.item;
-  tip.replaceChildren(...(q.city ? [el('b', null, q.city), el('small', null, `${MMI[q.level][0]}. ${MMI[q.level][1]}`)] : [el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end))]));
+  tip.replaceChildren(el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end)));
   tip.hidden = false;
   const { W } = globe.size();
   tip.style.transform = `translate(${Math.min(W - tip.offsetWidth - 8, x + 16)}px,${y > 90 ? y - tip.offsetHeight - 12 : y + 20}px)`;
@@ -407,7 +347,7 @@ function load(feed, live) {
   S.live = live;
   // A refresh must not disturb what someone is looking at.
   if (same) { const q = S.quakes.find(x => x.id === same); if (q) S.sel.item = q; }
-  if (S.mode === 'week') { plotQuakes(); weekPanel(); if (!S.playing) weekTime(); }
+  if (S.mode === 'week') { plotQuakes(); weekPanel(); weekTime(); }
 }
 async function refresh() {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
