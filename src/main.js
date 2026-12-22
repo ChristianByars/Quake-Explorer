@@ -22,7 +22,7 @@ const [plates, borders, edges, countries] = await Promise.all(['plates.json', 'b
 });
 
 let globe;
-try { globe = createGlobe($('globe'), { plates, borders }); } catch (e) {
+try { globe = createGlobe($('globe'), { plates, borders, phone: phone.matches }); } catch (e) {
   $('fail').hidden = false;
   $('fail').textContent = 'This browser could not start 3D graphics. Turn on hardware acceleration or try another browser.';
   throw e;
@@ -309,7 +309,7 @@ function weekPanel() {
   browse.scrollTop = at;
   refreshCurrent();
 }
-const credits = () => el('p.fine', null, 'Earthquakes: ', el('a', { href: 'https://earthquake.usgs.gov/earthquakes/feed/', target: '_blank', rel: 'noopener' }, 'USGS'), '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Land, borders and places: ', el('a', { href: 'https://www.naturalearthdata.com/', target: '_blank', rel: 'noopener' }, 'Natural Earth'), '.');
+const credits = () => el('p.fine', null, 'Earthquakes: ', el('a', { href: 'https://earthquake.usgs.gov/earthquakes/feed/', target: '_blank', rel: 'noopener' }, 'USGS'), '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Land, borders and places: ', el('a', { href: 'https://www.naturalearthdata.com/', target: '_blank', rel: 'noopener' }, 'Natural Earth'), '. The stars are only a backdrop, not a map of the real sky.');
 
 // One pen line for the whole week: background hum, plus a burst for each quake sized by magnitude.
 let wiggle = null;
@@ -412,9 +412,10 @@ function modeTime() {
   app.dataset.time = on;
   if (S.mode === 'week' && !S.waves) weekTime();
 }
-/** The stylesheet fades the mode's colours. The time bar is a canvas and the browser's own bar is a tag, so they have to be told. */
+/** The stylesheet fades the mode's colours. The time bar and the sky are drawn, and the browser's own bar is a tag, so they have to be told. */
 function fade(until) {
   time.paint();
+  globe.recolour();
   if (performance.now() < until) requestAnimationFrame(() => fade(until));
   else document.querySelector('meta[name=theme-color]').content = css('backdrop');
 }

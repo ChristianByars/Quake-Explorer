@@ -4,6 +4,7 @@ import { D, RE, dir, toLatLon, wrap } from './geo.js';
 import { preparePlate, plateGeometry, stripGeometry, seamGeometry, seamMaterial, PLATE_BASE } from './plates.js';
 import { NOISE, groundMaterial, emberMaterial, createGlow, loadMap } from './surface.js';
 import { createDetail } from './detail.js';
+import { createSky } from './sky.js';
 import { tilesFor } from './tiles.js';
 import { traceAll, arrivals, reach, head } from './waves.js';
 
@@ -23,7 +24,7 @@ export function colour(name) {
   return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim());
 }
 
-export function createGlobe(host, { plates: rawPlates, borders }) {
+export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   const dpr = Math.min(2, devicePixelRatio || 1);
   renderer.setPixelRatio(dpr);
@@ -44,7 +45,9 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
 
   /* ---------- plates ---------- */
   const detail = createDetail(renderer, calm);
-  canvas.addEventListener('webglcontextrestored', () => detail.clear(true));
+  const sky = createSky(renderer, dpr, phone || renderer.capabilities.maxTextureSize < 4096, colour);
+  scene.add(sky.group);
+  canvas.addEventListener('webglcontextrestored', () => { detail.clear(true); sky.paint(); });
   const rock = { plain: colour('sea'), rock: colour('rock'), ember: colour('ember') };
   const embers = new THREE.Mesh(new THREE.SphereGeometry(PLATE_BASE + 0.004, 96, 64), emberMaterial([clip], rock));
   world.add(embers);
@@ -443,6 +446,7 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     const cx = (inset.left + W - inset.right) / 2, cy = (inset.top + H - inset.bottom) / 2;
     camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
     camera.updateMatrixWorld();
+    sky.set((2 * cx) / W - 1, 1 - (2 * cy) / H, W / H, world.quaternion, calm.matches);
     glow.set(1 + h, landing === null ? 1 - ease(k * 3) : 0);
     const z = markerZoom();
     quakes.mesh.material.uniforms.zoom.value = z;
@@ -715,6 +719,8 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
     lift(id) { for (const p of pieces) p.target = p.id === id ? Math.min(0.055, 0.03 + p.share * 0.1) : 0; },
     show(set, yes) { set.on = yes; dirty = true; },
     redraw() { dirty = true; },
-    world, scene, detail, ground3d,
+    /** Picks up the mode's colours from the stylesheet. */
+    recolour() { sky.recolour(); dirty = true; },
+    world, scene, detail, ground3d, sky,
   };
 }

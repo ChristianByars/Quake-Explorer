@@ -1,16 +1,17 @@
 /* Every colour on the page, by the job it does. Change them here and nowhere else. */
 /* These change with the mode. Registering them lets the browser fade from one to the next. */
-@property --backdrop { syntax: "<color>"; inherits: true; initial-value: #06182a; }
+@property --backdrop { syntax: "<color>"; inherits: true; initial-value: #04101c; }
+@property --haze { syntax: "<color>"; inherits: true; initial-value: #5f8fd6; }
 @property --panel { syntax: "<color>"; inherits: true; initial-value: #0f62ad; }
 @property --panel-hover { syntax: "<color>"; inherits: true; initial-value: #0b5093; }
 @property --panel-line { syntax: "<color>"; inherits: true; initial-value: #93c2ef; }
 @property --card { syntax: "<color>"; inherits: true; initial-value: #0a4a86; }
 @property --card-raise { syntax: "<color>"; inherits: true; initial-value: #1160a8; }
-:root { --backdrop: #06182a; --panel: #0f62ad; --panel-hover: #0b5093; --panel-line: #93c2ef; --card: #0a4a86; --card-raise: #1160a8; }
-:root[data-mode=famous] { --backdrop: #1f0e06; --panel: #a3421b; --panel-hover: #8b3512; --panel-line: #efb497; --card: #7a2f12; --card-raise: #9a3f1b; }
-:root[data-mode=whatif] { --backdrop: #041c1b; --panel: #08746a; --panel-hover: #066057; --panel-line: #86cfc5; --card: #05564f; --card-raise: #0a7067; }
+:root { --backdrop: #04101c; --haze: #5f8fd6; --panel: #0f62ad; --panel-hover: #0b5093; --panel-line: #93c2ef; --card: #0a4a86; --card-raise: #1160a8; }
+:root[data-mode=famous] { --backdrop: #150905; --haze: #d9773c; --panel: #a3421b; --panel-hover: #8b3512; --panel-line: #efb497; --card: #7a2f12; --card-raise: #9a3f1b; }
+:root[data-mode=whatif] { --backdrop: #031312; --haze: #37b3a2; --panel: #08746a; --panel-hover: #066057; --panel-line: #86cfc5; --card: #05564f; --card-raise: #0a7067; }
 :root {
-  transition: --backdrop .33s, --panel .33s, --panel-hover .33s, --panel-line .33s, --card .33s, --card-raise .33s;
+  transition: --backdrop .33s, --haze .33s, --panel .33s, --panel-hover .33s, --panel-line .33s, --card .33s, --card-raise .33s;
   --ink: #fbf6ea;
   --pick: #ffc94d;
   --on-pick: #2a1a08;
@@ -29,6 +30,7 @@
   --label-edge: #04101c;
   --sea: #0a1f3d;
   --air: #6db4ff;
+  --haze-heart: #ffc98a;
   --border: #fff4dc;
   --seam: #f0a27c;
   --fault: #ff5a30;
