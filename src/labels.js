@@ -68,17 +68,15 @@ export function createLabels(host, globe, { countries }) {
       move(node(l), p, l);
     };
     pinned.forEach(tryOne);
-    if (!globe.slice.to) {
-      let room = most((Math.min(W - inset.left - inset.right, H - inset.top - inset.bottom) / globe.pxPerDegree()) * 111.2);
-      for (const l of base) {
-        if (zoom < l.from || (l.cls === 'land' && !room)) continue;
-        const k = keep.size;
-        tryOne(l);
-        if (l.cls === 'land') room -= keep.size - k;
-      }
-      let n = 0;
-      if (zoom > 4.2) for (const c of cities) { if (n > 60) break; if (zoom - 0.9 >= c.from && !pinned.some(p => p.text.startsWith(c.text))) { const k = keep.size; tryOne(c); n += keep.size - k; } }
+    let room = most((Math.min(W - inset.left - inset.right, H - inset.top - inset.bottom) / globe.pxPerDegree()) * 111.2);
+    for (const l of base) {
+      if (zoom < l.from || (l.cls === 'land' && !room)) continue;
+      const k = keep.size;
+      tryOne(l);
+      if (l.cls === 'land') room -= keep.size - k;
     }
+    let n = 0;
+    if (zoom > 4.2) for (const c of cities) { if (n > 60) break; if (zoom - 0.9 >= c.from && !pinned.some(p => p.text.startsWith(c.text))) { const k = keep.size; tryOne(c); n += keep.size - k; } }
     for (const [l, n] of live) if (!keep.has(l) && !l.at) { n.remove(); live.delete(l); }
   }
   function follow() {

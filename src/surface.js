@@ -23,28 +23,22 @@ const ROCK = `
   }`;
 
 /** The top of every plate, its thick sides, and the strips that carry the photo across the gaps. */
-export function groundMaterial(clippingPlanes, detail, colours) {
+export function groundMaterial(detail, colours) {
   return new THREE.ShaderMaterial({
-    clipping: true,
-    clippingPlanes,
     uniforms: {
       photo: { value: null }, photoOn: { value: 0 }, slopes: { value: null }, slopesOn: { value: 0 },
       plain: { value: colours.plain }, rock: { value: colours.rock }, ember: { value: colours.ember }, ...detail,
     },
-    vertexShader: `#include <clipping_planes_pars_vertex>
-      attribute float side; varying vec3 vAt, vEye, vSun, vN; varying float vSide;
+    vertexShader: `attribute float side; varying vec3 vAt, vEye, vSun, vN; varying float vSide;
       void main(){
         vAt=position; vN=normal; vSide=side;
         // The camera and the sun as this plate sees them, so a lifted plate keeps its own piece of the photo.
         mat3 turn=transpose(mat3(modelViewMatrix));
         vEye=-(turn*modelViewMatrix[3].xyz);
         vSun=turn*normalize(${SUN});
-        vec4 mvPosition=modelViewMatrix*vec4(position,1.);
-        gl_Position=projectionMatrix*mvPosition;
-        #include <clipping_planes_vertex>
+        gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
       }`,
-    fragmentShader: `#include <clipping_planes_pars_fragment>
-      precision highp sampler2DArray;
+    fragmentShader: `precision highp sampler2DArray;
       uniform sampler2D photo, slopes, pages; uniform sampler2DArray tiles;
       uniform float photoOn, slopesOn, detail; uniform vec3 plain;
       varying vec3 vAt, vEye, vSun, vN; varying float vSide;
@@ -82,7 +76,6 @@ export function groundMaterial(clippingPlanes, detail, colours) {
         return c*shade;
       }
       void main(){
-        #include <clipping_planes_fragment>
         vec3 c;
         if(vSide<0.) c=ground();
         else {
@@ -96,24 +89,17 @@ export function groundMaterial(clippingPlanes, detail, colours) {
 }
 
 /** What shows through the hole a lifted plate leaves. */
-export function emberMaterial(clippingPlanes, colours) {
+export function emberMaterial(colours) {
   return new THREE.ShaderMaterial({
-    clipping: true,
-    clippingPlanes,
     uniforms: { rock: { value: colours.rock }, ember: { value: colours.ember } },
-    vertexShader: `#include <clipping_planes_pars_vertex>
-      varying vec3 vAt; varying float vL;
+    vertexShader: `varying vec3 vAt; varying float vL;
       void main(){
         vAt=position; vL=dot(normalize(normalMatrix*normal),normalize(${SUN}));
-        vec4 mvPosition=modelViewMatrix*vec4(position,1.);
-        gl_Position=projectionMatrix*mvPosition;
-        #include <clipping_planes_vertex>
+        gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
       }`,
-    fragmentShader: `#include <clipping_planes_pars_fragment>
-      varying vec3 vAt; varying float vL;
+    fragmentShader: `varying vec3 vAt; varying float vL;
       ${NOISE} ${ROCK}
       void main(){
-        #include <clipping_planes_fragment>
         gl_FragColor=vec4(warmRock(vAt,1.)*mix(.5,1.05,smoothstep(-.4,.5,vL)),1.);
         #include <colorspace_fragment>
       }`,
@@ -127,10 +113,10 @@ export function createGlow(colour) {
     new THREE.RingGeometry(0.99, 1 + WIDE, 180, 1),
     new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { tint: { value: colour }, strength: { value: 1 } },
+      uniforms: { tint: { value: colour } },
       vertexShader: 'varying float vR; void main(){ vR=length(position.xy); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform vec3 tint; uniform float strength; varying float vR;
-        void main(){ float t=clamp((vR-1.)/${WIDE.toFixed(3)},0.,1.); gl_FragColor=vec4(mix(vec3(1.),tint,smoothstep(0.,.35,t)),strength*.85*pow(1.-t,2.4));
+      fragmentShader: `uniform vec3 tint; varying float vR;
+        void main(){ float t=clamp((vR-1.)/${WIDE.toFixed(3)},0.,1.); gl_FragColor=vec4(mix(vec3(1.),tint,smoothstep(0.,.35,t)),.85*pow(1.-t,2.4));
           #include <colorspace_fragment>
         }`,
     }),
@@ -139,12 +125,11 @@ export function createGlow(colour) {
   return {
     mesh,
     /** far: the camera's distance from the middle of the Earth, in Earth radii. */
-    set(far, strength) {
+    set(far, on) {
       const edge = Math.sqrt(1 - 1 / (far * far)); // the circle where the line of sight just grazes the globe
       mesh.position.z = 1 / far;
       mesh.scale.set(edge, edge, 1);
-      mesh.visible = strength > 0.004;
-      mesh.material.uniforms.strength.value = strength;
+      mesh.visible = on;
     },
   };
 }
