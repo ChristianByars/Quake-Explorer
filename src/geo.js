@@ -55,7 +55,8 @@ export function sizeWord(M) {
   return M >= 8 ? 'Great' : M >= 7 ? 'Major' : M >= 6 ? 'Strong' : M >= 5 ? 'Moderate' : M >= 4 ? 'Light' : 'Minor';
 }
 
-export const depthBand = km => (km < 70 ? 'shallow' : km < 300 ? 'middle' : 'deep');
+/** The colour step of a quake's dot, from 'm3' (under 4) to 'm7' (7 and up), going by the magnitude as the page prints it. */
+export const magStep = M => 'm' + Math.max(3, Math.min(7, Math.floor(+M.toFixed(1))));
 
 export function big(n) {
   const two = x => String(+x.toPrecision(2));

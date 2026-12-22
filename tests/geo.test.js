@@ -45,7 +45,13 @@ test('energy grows about 32 times per magnitude', () => {
 
 test('size words change exactly on the USGS class edges', () => {
   assert.deepEqual([3.9, 4, 5, 6, 7, 7.9, 8].map(g.sizeWord), ['Minor', 'Light', 'Moderate', 'Strong', 'Major', 'Major', 'Great']);
-  assert.deepEqual([69, 70, 299, 300].map(g.depthBand), ['shallow', 'middle', 'middle', 'deep']);
+});
+
+test('a colour step changes at 4, 5, 6 and 7, going by the magnitude as printed', () => {
+  const steps = mags => mags.map(g.magStep);
+  assert.deepEqual(steps([-0.5, 2.5, 3.9, 4, 4.9, 5, 5.9, 6, 6.9, 7, 9.5]), ['m3', 'm3', 'm3', 'm4', 'm4', 'm5', 'm5', 'm6', 'm6', 'm7', 'm7']);
+  // 3.94 is printed as 3.9, and 3.96 as 4.0.
+  assert.deepEqual(steps([3.94, 3.96, 4.96, 5.96, 6.94, 6.96]), ['m3', 'm4', 'm5', 'm6', 'm6', 'm7']);
 });
 
 test('dots are modest: 6 px wide at 2.5, 24 px at 9.5, and never outside that', () => {

@@ -38,9 +38,12 @@
   --seam: #f0a27c;
   --rock: #4a3226;
   --ember: #e2571f;
-  --shallow: #ff5a36;
-  --middle: #ffc94d;
-  --deep: #8fe0f5;
+  /* Dots, by magnitude: under 4, the 4s, the 5s, the 6s, and 7 and up. */
+  --m3: #8fe0f5;
+  --m4: #fff3c4;
+  --m5: #ffc23d;
+  --m6: #ff7a2b;
+  --m7: #e3222f;
   --crust: #a88465;
   --mantle-up: #452619;
   --mantle-mid: #7a4630;
@@ -99,8 +102,9 @@ h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 .choice { min-height: 44px; padding: 0 14px; border-radius: var(--corner); border: 2px solid var(--ink); font-weight: 600; font-size: 15.5px; }
 .choice[aria-pressed=true] { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
 .key { display: grid; gap: 5px; margin: 8px 0 0; font-size: 15.5px; }
-.key span { display: flex; align-items: center; gap: 9px; }
-.key i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+.key span { display: grid; grid-template-columns: 25px 1fr; align-items: center; gap: 9px; }
+.key i { box-sizing: content-box; justify-self: center; width: var(--dot); height: var(--dot); border-radius: 50%; border: 2px solid var(--ink); } /* the colour is as wide as on the globe */
+.key + .rows { margin-top: 14px; }
 .fine { font-size: 14px; line-height: 1.45; opacity: .92; margin-top: 22px; }
 .fine a, #card a { color: inherit; text-underline-offset: 3px; }
 
@@ -159,7 +163,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .ruler { position: relative; height: 168px; margin: 8px 0 10px; background: linear-gradient(var(--crust) 0 5%, var(--mantle-up) 5% 58.6%, var(--mantle-mid) 58.6% 94.3%, var(--mantle-low) 94.3%); color: var(--label); font-size: 14px; line-height: 1; overflow: hidden; border-radius: var(--corner); }
 .ruler em { position: absolute; font-style: normal; right: 10px; }
 .ruler .at { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--label); }
-.ruler .at i { position: absolute; left: 26px; top: -11px; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--outline); }
+.ruler .at i { position: absolute; left: 26px; top: -11px; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--outline); background: var(--label); }
 .ruler .at b { position: absolute; left: 56px; top: 7px; background: var(--card); padding: 4px 7px; font-size: 15px; }
 .ruler .at.low b { top: -31px; }
 #card .fine { opacity: .8; }

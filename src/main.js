@@ -8,7 +8,6 @@ import { PLATE, HIST } from './events.js';
 
 const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
 const DAY = 864e5;
-const TINT = { shallow: 'shallow', middle: 'middle', deep: 'deep' };
 const app = $('app'), cardBox = $('card'), browse = $('browse');
 const phone = matchMedia('(max-width: 860px), (max-height: 480px)');
 
@@ -83,11 +82,11 @@ function layout() {
   globe.setInset(phone.matches ? { left: 0, right: 0, top: 44, bottom: 0 } : { left: 0, right, top: 20, bottom: 0 });
 }
 
-function ruler(km, tint) {
+function ruler(km) {
   const y = Math.min(97, (km / 700) * 100);
   return el('div.ruler', { role: 'img', 'aria-label': `${Math.round(km)} km down, on a scale from the surface to 700 km` },
     km < 150 || km > 260 ? el('em', { style: 'top:44px' }, 'Hot, solid rock') : null, el('em', { style: 'top:104px' }, '410 km'), el('em', { style: 'bottom:14px' }, '660 km'),
-    el('div.at' + (y > 70 ? '.low' : ''), { style: `top:${y}%` }, el('i', { style: `background:${css(tint)}` }), el('b', null, `${Math.round(km)} km down`)));
+    el('div.at' + (y > 70 ? '.low' : ''), { style: `top:${y}%` }, el('i'), el('b', null, `${Math.round(km)} km down`)));
 }
 function depthText(km) {
   if (km < 70) return `Shallow. Quakes this close to the surface shake it hardest. The deepest hole ever drilled is 12 km.`;
@@ -129,14 +128,13 @@ function refreshCurrent() { for (const b of browse.querySelectorAll('.rows butto
 
 function showQuake(q, { fly = true } = {}) {
   clearCard();
-  const tint = TINT[G.depthBand(q.depth)];
   // The bigger the quake, the wider the view.
   if (fly) globe.flyTo(q.lat, q.lon, Math.max(3200, Math.min(9000, 3200 + (q.mag - 7) * 4000)));
   openCard([
     mag(q.mag), el('p.title', null, q.place),
     el('p.quiet', null, q.famous ? q.date : `${when(q.time)}, your time`),
     q.text && el('p', { style: 'margin-top:12px' }, q.text),
-    el('h2', null, 'How deep'), ruler(q.depth, tint), el('p', null, depthText(q.depth)),
+    el('h2', null, 'How deep'), ruler(q.depth), el('p', null, depthText(q.depth)),
     el('h2', null, `How strong: ${G.sizeWord(q.mag).toLowerCase()}`), el('p', null, energyText(q.mag)),
     el('h2', null, 'Why here'), ...whyHere(q.lat, q.lon),
     /^https:\/\//.test(q.url || '') && el('p', { style: 'margin-top:20px' }, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'Read the USGS report')),
@@ -175,6 +173,13 @@ function showPlace(p) {
   select(p, { lat: p.lat, lon: p.lon, r: 9 });
 }
 
+/* ================= dots and their key, the same in both modes ================= */
+/** Strongest first, so small dots land on top of big ones. */
+const plot = quakes => globe.quakes.set([...quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: G.magStep(q.mag), item: q })));
+/** Each colour step: the middle of its magnitudes, and its name. The dots run from 2.5 to 9.5. */
+const STEPS = [[3.25, 'Under 4'], [4.5, '4 to 4.9'], [5.5, '5 to 5.9'], [6.5, '6 to 6.9'], [8.25, '7 and up']];
+const key = () => el('div.key', { role: 'group', 'aria-label': 'Magnitude' }, STEPS.map(([mid, text]) => el('span', null, el('i', { style: `--dot:${(2 * G.dotSize(mid)).toFixed(1)}px;background:var(--${G.magStep(mid)})` }), text)));
+
 /* ================= this week ================= */
 const cursor = () => S.start + (S.end - S.start) * S.week;
 const shown = () => S.quakes.filter(q => q.mag >= S.min);
@@ -187,7 +192,7 @@ function sizeQuakes() {
   });
 }
 function plotQuakes() {
-  globe.quakes.set([...S.quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
+  plot(S.quakes);
   sizeQuakes();
 }
 function weekPanel() {
@@ -198,7 +203,7 @@ function weekPanel() {
   browse.replaceChildren(
     el('p.lead', null, `${S.quakes.length} earthquakes of 2.5 or more in the past seven days. Drag the globe, then press any dot.`),
     el('div.choices', { role: 'group', 'aria-label': 'Which quakes to show' }, pick(0, 'All'), pick(4.5, '4.5 and up'), pick(6, '6 and up')),
-    el('div.key', null, ...[['shallow', 'Shallow, under 70 km'], ['middle', '70 to 300 km down'], ['deep', 'Deeper than 300 km']].map(([k, t]) => el('span', null, el('i', { style: `background:${css(TINT[k])}` }), t))),
+    key(),
     el('h2', null, S.min ? `Strongest of ${n}` : 'Strongest'),
     el('ul.rows', null, shown().slice(0, 12).map(q => { const r = row(q.mag, q.place, `${G.ago(q.time, S.end)}, ${Math.round(q.depth)} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),
     el('p.fine', null, S.live ? `Live from USGS, updated ${new Date(S.end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : `USGS can't be reached right now. This is a saved week ending ${new Date(S.end).toLocaleDateString([], { month: 'short', day: 'numeric' })}. Trying again every few minutes.`),
@@ -243,6 +248,7 @@ const famous = HIST.map(h => ({ famous: true, place: h.n, date: h.y, mag: h.M, l
 function famousPanel() {
   browse.replaceChildren(
     el('p.lead', null, 'Ten quakes that changed what we know. Pick one to see what happened and why it struck there.'),
+    key(),
     el('ul.rows', null, famous.map(q => { const r = row(q.mag, q.place, `${q.date}, ${q.depth} km deep`, () => showQuake(q)); r.firstChild.item = q; return r; })),
   );
   refreshCurrent();
@@ -276,7 +282,7 @@ function setMode(m, { quiet } = {}) {
   S.mode = app.dataset.mode = document.documentElement.dataset.mode = m;
   fade(performance.now() + 400);
   for (const b of $('modes').children) { const on = b.dataset.mode === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
-  if (m === 'famous') globe.quakes.set([...famous].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: TINT[G.depthBand(q.depth)], item: q })));
+  if (m === 'famous') plot(famous);
   else if (m === 'week') plotQuakes();
   PANEL[m]();
   browse.scrollTop = 0;
