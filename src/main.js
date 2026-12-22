@@ -360,7 +360,7 @@ $('grip').addEventListener('click', () => { const tall = app.dataset.tall !== 't
   $('grip').addEventListener('pointerdown', e => { y0 = e.clientY; $('grip').setPointerCapture(e.pointerId); });
   $('grip').addEventListener('pointerup', e => { const d = e.clientY - y0; if (Math.abs(d) > 24) { app.dataset.tall = d < 0; $('grip').setAttribute('aria-expanded', String(d < 0)); $('grip').addEventListener('click', ev => ev.stopImmediatePropagation(), { once: true, capture: true }); } });
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement !== $('find-text')) dismiss(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && e.target !== $('find-text')) dismiss(); });
 
 /* ================= the globe's own controls ================= */
 for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', act);
