@@ -31,6 +31,9 @@
   --sea: #0a1f3d;
   --air: #6db4ff;
   --haze-heart: #ffc98a;
+  --star-cool: #adceff;
+  --star-warm: #ffc489;
+  --dust: #3f2919;
   --border: #fff4dc;
   --seam: #f0a27c;
   --fault: #ff5a30;
@@ -131,7 +134,7 @@ button.label.pin::after { content: ""; position: absolute; inset: -8px 0; } /* 4
 .label.face.s { background: var(--s-wave); }
 
 #ping { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-#ping::before, #ping::after { content: ""; position: absolute; width: calc(2 * var(--r)); height: calc(2 * var(--r)); left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--outline); }
+#ping::before, #ping::after { content: ""; position: absolute; width: calc(2 * var(--r)); height: calc(2 * var(--r)); left: calc(-1 * var(--r) - 3px); top: calc(-1 * var(--r) - 3px); border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--outline); }
 #ping::after { animation: ping 2.2s ease-out infinite; }
 @keyframes ping { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
 #tip { position: absolute; left: 0; top: 0; pointer-events: none; border: 1.5px solid var(--edge); background: var(--solid); color: var(--on-solid); border-radius: var(--corner); padding: 7px 12px 8px; font-size: 15.5px; line-height: 1.3; max-width: 270px; z-index: 4; }
@@ -214,7 +217,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .icon:hover, .solid:hover { background: var(--accent); color: var(--on-accent); }
   #card .solid:hover { background: var(--on-card); color: var(--card); }
   #card .choice:not([aria-pressed=true]):hover { background: var(--card-raise); }
-  #card .rows button:hover, .steps button:not([aria-current]):hover { background: var(--card-raise); }
+  #card .rows button:hover, .steps button:not([aria-current]):hover { background: var(--card-raise); opacity: 1; }
   #play:hover { background: var(--ink); color: var(--panel); }
 }
 

@@ -1,13 +1,14 @@
 // Loads NASA's sharper map tiles and keeps the ones in use on the graphics card.
 import * as THREE from 'three';
-import { FIRST, LAST, PIXELS } from './tiles.js';
+import { FIRST, LAST, PIXELS, grid } from './tiles.js';
 
-const URL = t => `https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_ShadedRelief_Bathymetry/default/500m/${t.level}/${t.row}/${t.col}.jpeg`;
+const address = t => `https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_ShadedRelief_Bathymetry/default/500m/${t.level}/${t.row}/${t.col}.jpeg`;
 const SLOTS = 48; // tiles kept: one full view, and as many again from the views before it
 const FADE = 200; // ms
 const REST = 15e3; // ms without a use before the graphics memory is given back
-const RETRY = 30e3; // ms to leave NASA alone after a failure, doubled each time
-const COLS = 160, ROWS = 80; // tiles at the sharpest level
+const RETRY = 30e3; // ms before a failed tile is asked for again
+const GIVE_UP = 3; // failures in a row that mean NASA can't be reached. Then nothing is asked for a while, twice as long each time.
+const [COLS, ROWS] = grid(LAST);
 const name = t => `${t.level}/${t.row}/${t.col}`;
 
 export function createDetail(renderer, calm) {
@@ -16,8 +17,8 @@ export function createDetail(renderer, calm) {
   const pages = new THREE.DataTexture(cells, COLS, ROWS);
   pages.needsUpdate = true;
   const uniforms = { tiles: { value: null }, pages: { value: pages }, detail: { value: 0 } };
-  const have = new Map(), asked = new Map(), arrived = [];
-  let wanted = [], used = 0, stale = false, retryAt = 0, wait = RETRY;
+  const have = new Map(), asked = new Map(), failed = new Map(), arrived = [];
+  let wanted = [], used = 0, stale = false, retryAt = 0, wait = RETRY, misses = 0;
 
   function open() {
     const t = new THREE.DataArrayTexture(null, PIXELS, PIXELS, SLOTS);
@@ -48,16 +49,18 @@ export function createDetail(renderer, calm) {
     const key = name(t), stop = new AbortController();
     asked.set(key, stop);
     try {
-      const answer = await fetch(URL(t), { signal: stop.signal });
+      const answer = await fetch(address(t), { signal: stop.signal });
       if (!answer.ok) throw new Error(answer.status);
       const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       if (stop.signal.aborted) return image.close();
       arrived.push({ t, key, image });
       wait = RETRY;
+      misses = 0;
     } catch {
       if (stop.signal.aborted) return;
       asked.delete(key); // the bundled photo stays; try again later
-      if (performance.now() >= retryAt) { retryAt = performance.now() + wait; wait = Math.min(wait * 2, 6e5); }
+      failed.set(key, performance.now() + RETRY);
+      if (++misses >= GIVE_UP && performance.now() >= retryAt) { retryAt = performance.now() + wait; wait = Math.min(wait * 2, 6e5); }
     }
   }
   /** A free place, or the one unused for longest. */
@@ -119,7 +122,7 @@ export function createDetail(renderer, calm) {
     },
     /** Once a frame. Returns true while something on the globe is still changing. */
     tick(now, dt) {
-      if (now >= retryAt) for (const t of wanted) if (!have.has(name(t)) && !asked.has(name(t))) ask(t);
+      if (now >= retryAt) for (const t of wanted) if (!have.has(name(t)) && !asked.has(name(t)) && !(now < failed.get(name(t)))) ask(t);
       receive(now);
       const to = wanted.length && have.size ? 1 : 0, from = uniforms.detail.value;
       uniforms.detail.value = calm.matches ? to : to > from ? Math.min(1, from + dt / FADE) : Math.max(to, from - dt / FADE);

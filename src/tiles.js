@@ -9,6 +9,8 @@ const STEP = 12; // screen pixels between the points looked up
 
 /** Degrees across one tile. Tiles are counted from 180° W, 90° N. */
 export const span = level => 288 / 2 ** level;
+/** How many columns and rows of tiles cover the whole Earth. */
+export const grid = level => [360 / span(level), 180 / span(level)];
 
 export function tileAt(lat, lon, level) {
   const s = span(level);

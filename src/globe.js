@@ -13,8 +13,8 @@ const MIN_HEIGHT = 0.07; // closest the camera gets, in Earth radii
 const TILT = 27 * D; // how far the sliced Earth leans towards you
 const SEAM = 1.4; // width of a plate seam, in screen pixels
 const STILL = 200; // ms the view has to rest before sharper tiles are asked for
-/** How far from the middle of the Earth things are drawn. The ground is at 1; these sit just above it, in this order. */
-const AT = { border: 1.0004, patch: 1.0006, felt: 1.001, ring: 1.0012, fault: 1.0016, dot: 1.002 };
+/** How far from the middle of the Earth things are drawn. The ground is at 1; these sit just above it, in this order. Dots and names are at 1, so clicks land on them. */
+const AT = { border: 1.0004, patch: 1.0006, felt: 1.001, ring: 1.0012, fault: 1.0016 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -236,7 +236,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
       mesh,
       get items() { return items; },
       set(list) {
-        items = list.map(it => ({ ...it, v: V(dir(it.lat, it.lon, AT.dot)) }));
+        items = list.map(it => ({ ...it, v: V(dir(it.lat, it.lon)) }));
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(items.flatMap(i => i.v.toArray()), 3));
         g.setAttribute('tint', new THREE.Float32BufferAttribute(items.flatMap(i => { const c = i.tint[0] === '#' ? new THREE.Color(i.tint) : colour(i.tint); return [c.r, c.g, c.b]; }), 3));
@@ -272,7 +272,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
           vec3 way=vec3(vP/max(1e-4,length(vP)),0.);
           // Rock in bands that follow the layers, hotter and brighter on the way down. Then liquid iron, then the core.
           float grain=fbm(vec3(vP*34.,1.)), bands=fbm(way*5.+vec3(0.,0.,r*26.)), swirl=fbm(vec3(vP*8.+fbm(vec3(vP*5.,2.))*2.4,3.));
-          float rough=.62+.5*grain+.34*bands, deep=smoothstep(.8964,.5462,r);
+          float rough=.62+.5*grain+.34*bands, deep=1.-smoothstep(.5462,.8964,r);
           float vein=(1.-smoothstep(.0,.09,abs(fbm(vec3(vP*7.,5.))-.5)))*deep;
           vec3 hot=mix(lower,outer*.62,deep*deep*.75);
           vec3 c=mix(inner,vec3(1.),1.-smoothstep(.0,.15,r))*mix(.94,1.04,swirl);
@@ -407,6 +407,8 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   let fly = null, spin = null;
   const lens = () => H / 2 / Math.tan((FOV / 2) * D);
   const free = (i = insetTo) => Math.min(W - i.left - i.right, H - i.top - i.bottom);
+  /** Where the globe's middle belongs on screen, clear of the card and the search box. */
+  const middle = () => [(inset.left + W - inset.right) / 2, (inset.top + H - inset.bottom) / 2];
   const homeHeight = () => Math.sqrt(1 + (lens() / (free() * 0.46)) ** 2) - 1;
   const height = () => mix(view.h, homeHeight(), ease(slice.k * 1.6));
   const pxPerRad = (h = height()) => lens() / h;
@@ -443,7 +445,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     camera.near = Math.max(0.01, h * 0.55);
     camera.far = h + 3.2;
     camera.aspect = W / H;
-    const cx = (inset.left + W - inset.right) / 2, cy = (inset.top + H - inset.bottom) / 2;
+    const [cx, cy] = middle();
     camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H);
     camera.updateMatrixWorld();
     sky.set((2 * cx) / W - 1, 1 - (2 * cy) / H, W / H, world.quaternion, calm.matches);
@@ -619,7 +621,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     if (!still) { rested = { lat: view.lat, lon: view.lon, h: view.h, W, H, right: inset.right, open: !!slice.to, t: now }; asked = false; return; }
     if (asked || now - v.t < STILL || landing !== null) return;
     asked = true;
-    const cx = (inset.left + W - inset.right) / 2, cy = (inset.top + H - inset.bottom) / 2;
+    const [cx, cy] = middle();
     detail.want(slice.to ? [] : tilesFor({ lat: view.lat, lon: view.lon, h: view.h, lens: lens(), dpr, box: [inset.left - cx, -cy, W - inset.right - cx, H - cy] }).tiles);
   }
 

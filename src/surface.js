@@ -1,8 +1,11 @@
 // What the ground looks like: NASA's photo, light on its slopes, and warm rock where a plate has been lifted away.
 import * as THREE from 'three';
+import { FIRST, LAST, grid } from './tiles.js';
 
 const STEEPEST = 0.16; // how the slope maps are packed; see tools/build_images.py
 const RELIEF = 11; // slopes are drawn this many times steeper than they are, or the light would miss them
+const SUN = 'vec3(-.45,.55,.7)'; // over your left shoulder, wherever the globe is turned
+const size = level => `vec2(${grid(level).map(n => n.toFixed(1))})`; // of the tile grid, for a shader
 
 export const NOISE = `
   float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -35,7 +38,7 @@ export function groundMaterial(clippingPlanes, detail, colours) {
         // The camera and the sun as this plate sees them, so a lifted plate keeps its own piece of the photo.
         mat3 turn=transpose(mat3(modelViewMatrix));
         vEye=-(turn*modelViewMatrix[3].xyz);
-        vSun=turn*normalize(vec3(-.45,.55,.7));
+        vSun=turn*normalize(${SUN});
         vec4 mvPosition=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*mvPosition;
         #include <clipping_planes_vertex>
@@ -48,7 +51,7 @@ export function groundMaterial(clippingPlanes, detail, colours) {
       const float TURN=6.283185307;
       ${NOISE} ${ROCK}
       vec3 piece(float slot, float level, vec2 uv, vec2 gx, vec2 gy){
-        vec2 n=vec2(20.,10.)*exp2(level);
+        vec2 n=${size(FIRST)}*exp2(level);
         return textureGrad(tiles, vec3(fract(uv*n),slot-1.), gx*n, gy*n).rgb;
       }
       vec3 ground(){
@@ -63,7 +66,7 @@ export function groundMaterial(clippingPlanes, detail, colours) {
         if(photoOn>0.) c=mix(c,textureGrad(photo,uv,gx,gy).rgb,photoOn);
         if(detail>0.){
           // Each cell says which sharper pieces lie there: the finest, how far it has faded in, and the one beneath it.
-          vec4 cell=floor(texelFetch(pages,ivec2(min(uv*vec2(160.,80.),vec2(159.,79.))),0)*255.+.5);
+          vec4 cell=floor(texelFetch(pages,ivec2(min(uv*${size(LAST)},${size(LAST)}-1.)),0)*255.+.5);
           vec3 fine=c;
           if(cell.b>0.) fine=piece(cell.b,floor(cell.g/4.),uv,gx,gy);
           if(cell.r>0.) fine=mix(fine,piece(cell.r,mod(cell.g,4.),uv,gx,gy),cell.a/255.);
@@ -107,7 +110,7 @@ export function emberMaterial(clippingPlanes, colours) {
     vertexShader: `#include <clipping_planes_pars_vertex>
       varying vec3 vAt; varying float vL;
       void main(){
-        vAt=position; vL=dot(normalize(normalMatrix*normal),normalize(vec3(-.45,.55,.7)));
+        vAt=position; vL=dot(normalize(normalMatrix*normal),normalize(${SUN}));
         vec4 mvPosition=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*mvPosition;
         #include <clipping_planes_vertex>

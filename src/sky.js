@@ -22,7 +22,7 @@ const PAINT = `varying vec2 vAt;
     // Dust hangs along the middle of the band in torn threads, thick in some places and gone in others.
     vec3 q=w*vec3(1.,1.7,1.);
     float torn=1.-abs(2.*fbm(q*10.+17.)-1.), fine=1.-abs(2.*fbm(q*31.+9.)-1.), grain=fbm(q*95.);
-    float lane=exp(-pow((mid+.012)/.032,2.))*smoothstep(.30,.60,fbm(d*5.+41.));
+    float off=(mid+.012)/.032, lane=exp(-off*off)*smoothstep(.30,.60,fbm(d*5.+41.));
     float dust=smoothstep(.60,.98,torn*.42+fine*.30+grain*.22+lane*.34)*exp(-mid*mid/.016);
     // Stars too faint to tell apart: one speck to a texel, thickest where the band is bright.
     float speck=pow(hash(floor(vec3(gl_FragCoord.xy,3.))*1.37),9.)*(.25+light*2.6)*(1.-.9*dust);
@@ -67,16 +67,16 @@ export function createSky(renderer, dpr, small, colour) {
   // Drawn at the far end of the depth range and after the globe, so nothing is spent on what the globe covers.
   const back = new THREE.Mesh(flat, new THREE.ShaderMaterial({
     depthWrite: false,
-    uniforms: { ...shared, band: { value: target.texture }, space: { value: colour('backdrop') }, haze: { value: colour('haze') }, heart: { value: colour('haze-heart') } },
+    uniforms: { ...shared, band: { value: target.texture }, space: { value: colour('backdrop') }, haze: { value: colour('haze') }, heart: { value: colour('haze-heart') }, dirt: { value: colour('dust') } },
     vertexShader: `varying vec2 vAt; uniform vec2 middle; uniform float wide;
       void main(){ vAt=(position.xy-middle)*vec2(wide,1.)*${SEEN.toFixed(4)}; gl_Position=vec4(position.xy,1.,1.); }`,
-    fragmentShader: `varying vec2 vAt; uniform sampler2D band; uniform mat3 turn; uniform vec3 space, haze, heart;
+    fragmentShader: `varying vec2 vAt; uniform sampler2D band; uniform mat3 turn; uniform vec3 space, haze, heart, dirt;
       void main(){
         vec3 d=normalize(vec3(vAt,-1.))*turn; // the other way round: from the screen to the sky
         vec3 s=texture2D(band,vec2(atan(d.x,-d.z)/6.283185307+.5,clamp(asin(clamp(d.y,-1.,1.))/${TALL.toFixed(2)}+.5,0.,1.))).rgb;
         float light=s.r*s.r;
         vec3 glow=mix(haze,heart,sqrt(s.b)*.9)*light;
-        vec3 c=space+glow*.36*(1.-.94*s.g)+vec3(.050,.022,.010)*s.g*light;
+        vec3 c=space+glow*.36*(1.-.94*s.g)+dirt*s.g*light;
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
         // A trace of grain, or such dark shades would show as steps.
@@ -87,8 +87,8 @@ export function createSky(renderer, dpr, small, colour) {
 
   const stars = new THREE.Points(scatter(), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { ...shared, dpr: { value: dpr }, band: { value: target.texture } },
-    vertexShader: `attribute vec2 how; varying vec3 vTint; varying float vR, vSize, vHow, vShow; uniform mat3 turn; uniform vec2 middle; uniform float wide, dpr; uniform sampler2D band;
+    uniforms: { ...shared, dpr: { value: dpr }, band: { value: target.texture }, cool: { value: colour('star-cool') }, warm: { value: colour('star-warm') } },
+    vertexShader: `attribute vec2 how; varying vec3 vTint; varying float vR, vSize, vHow, vShow; uniform mat3 turn; uniform vec2 middle; uniform float wide, dpr; uniform sampler2D band; uniform vec3 cool, warm;
       void main(){
         // Faint stars crowd where the band is bright and thin out behind dust.
         vec2 at=vec2(atan(position.x,-position.z)/6.283185307+.5,asin(clamp(position.y,-1.,1.))/${TALL.toFixed(2)}+.5);
@@ -97,12 +97,12 @@ export function createSky(renderer, dpr, small, colour) {
         vec3 p=turn*position; float far=-p.z;
         gl_Position=vec4(p.x/${SEEN.toFixed(4)}/wide+middle.x*far,p.y/${SEEN.toFixed(4)}+middle.y*far,far,far);
         vHow=how.x; vShow=show; vR=mix(.5,1.3,sqrt(how.x))*dpr; vSize=gl_PointSize=(how.x>.5?9.:3.)*vR+2.;
-        vTint=how.y<.55?mix(vec3(.42,.62,1.),vec3(1.),how.y/.55):mix(vec3(1.),vec3(1.,.55,.25),(how.y-.55)/.45);
+        vTint=how.y<.55?mix(cool,vec3(1.),how.y/.55):mix(vec3(1.),warm,(how.y-.55)/.45);
       }`,
     fragmentShader: `varying vec3 vTint; varying float vR, vSize, vHow, vShow;
       void main(){
         float r=length(gl_PointCoord-.5)*vSize/vR;
-        float a=exp(-r*r*1.3)*mix(.22,1.,smoothstep(.03,.4,vHow))+smoothstep(.5,1.,vHow)*.16*exp(-r*1.1)*smoothstep(4.4,3.,r);
+        float a=exp(-r*r*1.3)*mix(.22,1.,smoothstep(.03,.4,vHow))+smoothstep(.5,1.,vHow)*.16*exp(-r*1.1)*(1.-smoothstep(3.,4.4,r));
         gl_FragColor=vec4(vTint,a*vShow);
         #include <colorspace_fragment>
       }`,
