@@ -1,6 +1,6 @@
 // The 3D globe: drawing, moving around and picking.
 import * as THREE from 'three';
-import { D, RE, dir, toLatLon, touched, wrap } from './geo.js';
+import { D, RE, dir, lineAt, toLatLon, touched, wrap } from './geo.js';
 import { preparePlate, plateGeometry, stripGeometry, seamGeometry, seamMaterial, PLATE_BASE } from './plates.js';
 import { groundMaterial, emberMaterial, createGlow, loadMap } from './surface.js';
 import { createDetail } from './detail.js';
@@ -9,7 +9,7 @@ import { tilesFor } from './tiles.js';
 
 const FOV = 28;
 const MIN_HEIGHT = 0.07; // closest the camera gets, in Earth radii
-const SEAM = 1.4; // width of a plate seam, in screen pixels
+const SEAM = 1.4, LIT = 3; // width of a plate seam, and of one that is lit, in screen pixels
 const STILL = 200; // ms the view has to rest before sharper tiles are asked for
 /** How far from the middle of the Earth borders are drawn: as low as they can sit without sinking, or they slide off their place near the edge of a close view. The ground, dots and names are at 1. */
 const BORDER = 1.0004;
@@ -22,7 +22,7 @@ export function colour(name) {
   return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim());
 }
 
-export function createGlobe(host, { plates: rawPlates, borders, phone }) {
+export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   const dpr = Math.min(2, devicePixelRatio || 1);
   renderer.setPixelRatio(dpr);
@@ -49,11 +49,22 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   const pieces = rawPlates.map(raw => {
     const plate = preparePlate(raw), mesh = new THREE.Mesh(plateGeometry(plate), ground3d), strip = new THREE.Mesh(stripGeometry(plate), ground3d);
     world.add(mesh, strip);
-    return { ...plate, mesh, strip, up: 0, target: 0 };
+    return { ...plate, mesh, strip };
   });
-  const seams = new THREE.Mesh(seamGeometry(pieces), seamMaterial(pieces.length, colour('seam')));
+  const { geometry: ribbon, lines } = seamGeometry(pieces, edges);
+  const seams = new THREE.Mesh(ribbon, seamMaterial(colour('seam'), 0.72)), lit = new THREE.Mesh(ribbon, seamMaterial(colour('accent'), 1));
   seams.renderOrder = 1;
-  world.add(seams);
+  lit.renderOrder = 2;
+  world.add(seams, lit);
+  let litPair = '';
+  /** Lights the whole line between two plates, given as in `lines`, or puts it out. */
+  function light(pair) {
+    const name = pair ? pair.join('-') : '';
+    if (name === litPair) return;
+    litPair = name;
+    if (pair) lit.material.uniforms.only.value.set(...pair.map(id => pieces.findIndex(p => p.id === id)));
+    dirty = true;
+  }
   const glow = createGlow(colour('air'));
   scene.add(glow.mesh);
   /** Hangs the bundled images on the globe as they arrive. Without them it stays a plain sea colour, and everything else works. */
@@ -89,8 +100,10 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   function drawLines() {
     const landed = landing === null;
     borderLines.visible = seams.visible = landed;
+    lit.visible = landed && !!litPair;
     seams.material.uniforms.reach.value = SEAM / 2 / pxPerRad();
-    pieces.forEach((p, i) => { seams.material.uniforms.lift.value[i] = p.up; p.strip.visible = landed && !p.up; });
+    lit.material.uniforms.reach.value = LIT / 2 / pxPerRad();
+    for (const p of pieces) p.strip.visible = landed;
   }
 
   /* ---------- markers: always face you, sized in screen pixels ---------- */
@@ -230,7 +243,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   let drag = null;
   const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
-  /** What is at a point on screen: every quake whose dot is there, the easiest one to hit first, or the ground. */
+  /** What is at a point on screen: every quake whose dot is there, the easiest one to hit first, or else a plate line, or null. */
   function pick(x, y, slop) {
     const z = markerZoom(), dots = [];
     if (quakes.mesh.visible) for (const it of quakes.items) {
@@ -239,10 +252,17 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     }
     const hit = touched(dots, x, y, slop);
     if (hit.length) return { type: 'quake', items: hit.map(d => d.item) };
-    const g = ground(x, y);
+    const g = landing === null && ground(x, y);
     if (!g) return null;
-    const [lat, lon] = toLatLon(g);
-    return { type: 'ground', lat, lon, plate: pieces.find(p => p.contains(g)) || null };
+    const [lat, lon] = toLatLon(g), pair = lineAt(lines, lat, lon, pxPerRad() / RE, slop);
+    return pair && { type: 'line', pair, lat, lon };
+  }
+  /** The wheel moves the globe under a mouse that stays put, so what is there is looked up again once it has. */
+  let wheeled = null;
+  function hover(e) {
+    const [x, y] = local(e), p = pick(x, y, 8);
+    canvas.style.cursor = p ? 'pointer' : 'grab';
+    on.hover(p, x, y);
   }
 
   canvas.addEventListener('pointerdown', e => {
@@ -251,14 +271,10 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     touches.set(e.pointerId, [x, y]);
     fly = spin = glide = null;
     drag = { x, y, x0: x, y0: y, moved: false, t: performance.now(), vx: 0, vy: 0, pinch: null };
-    on.hover(null);
   });
   canvas.addEventListener('pointermove', e => {
+    if (!drag) { if (e.pointerType === 'mouse') hover(e); return; }
     const [x, y] = local(e);
-    if (!drag) {
-      if (e.pointerType === 'mouse') { const p = pick(x, y, 8); canvas.style.cursor = p && p.type !== 'ground' ? 'pointer' : 'grab'; on.hover(p, x, y); }
-      return;
-    }
     if (!touches.has(e.pointerId)) return;
     touches.set(e.pointerId, [x, y]);
     if (touches.size === 2) {
@@ -270,6 +286,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     }
     if (drag.pinch) { drag.pinch = null; drag.x = x; drag.y = y; return; }
     if (!drag.moved && Math.hypot(x - drag.x0, y - drag.y0) < (e.pointerType === 'mouse' ? 4 : 9)) return;
+    if (!drag.moved) on.hover(null);
     drag.moved = true;
     canvas.style.cursor = 'grabbing';
     const now = performance.now(), dt = Math.max(1, now - drag.t);
@@ -290,6 +307,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     const d = drag;
     drag = null;
     canvas.style.cursor = 'grab';
+    on.hover(null);
     if (!d.moved && e.type === 'pointerup') { const [x, y] = local(e); on.pick(pick(x, y, e.pointerType === 'mouse' ? 8 : 18), x, y); return; }
     if (performance.now() - d.t < 60 && Math.hypot(d.vx, d.vy) > 0.05 && !calm.matches) spin = { vx: d.vx, vy: d.vy };
   }
@@ -301,6 +319,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     spin = glide = null;
     const step = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaY;
     zoom(Math.exp(Math.max(-120, Math.min(120, step)) * (e.ctrlKey ? 0.01 : 0.0022)), ...local(e));
+    wheeled = e;
   }, { passive: false });
   canvas.addEventListener('dblclick', e => { const g = ground(...local(e)); if (g) { const [lat, lon] = toLatLon(g); flyTo(lat, lon, ((view.h * 0.5) / lens()) * RE * free()); } });
   canvas.addEventListener('keydown', e => {
@@ -310,6 +329,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     else if (e.key === '-' || e.key === '_') zoomBy(1 / 0.6);
     else if (e.key === '0') home();
     else return;
+    on.hover(null);
     e.preventDefault();
   });
   function home() { flyTo(view.lat, view.lon, 1e9); }
@@ -378,14 +398,9 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
       pieces.forEach((p, i) => {
         const wait = 60 + 1000 * (1 - Math.min(1, p.share * 6)) * (0.55 + 0.45 * ((i * 0.618) % 1));
         const left = 1 - Math.min(1, Math.max(0, (landing - wait) / 780));
-        p.up = 0.95 * left ** 3;
-        p.mesh.position.set(...p.centre).multiplyScalar(p.up);
+        p.mesh.position.set(...p.centre).multiplyScalar(0.95 * left ** 3);
       });
       if (landing > LAND_MS) landing = null;
-      dirty = true;
-    } else for (const p of pieces) if (p.up !== p.target) {
-      p.up = calm.matches || Math.abs(p.up - p.target) < 2e-4 ? p.target : mix(p.up, p.target, 1 - Math.exp(-dt / 120));
-      p.mesh.position.set(...p.centre).multiplyScalar(p.up);
       dirty = true;
     }
     on.frame(dt, now);
@@ -394,6 +409,8 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     if (!dirty) return;
     dirty = false;
     place();
+    if (wheeled && !drag) hover(wheeled);
+    wheeled = null;
     drawLines();
     renderer.render(scene, camera);
     on.drawn?.(now);
@@ -402,7 +419,9 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
 
   return {
     canvas, on, pieces, quakes, view,
-    dress, flyTo, zoomBy, home, project, pick, ground,
+    dress, flyTo, zoomBy, home, project, pick, ground, light,
+    /** The plate a place is on, or none when it falls in the gap between two. */
+    plateAt: (lat, lon) => pieces.find(p => p.contains(dir(lat, lon))),
     pxPerDegree: () => pxPerRad() * D,
     dotZoom: () => markerZoom(),
     maxTexture: renderer.capabilities.maxTextureSize,
@@ -415,7 +434,6 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
       else if (wasHome && !fly) glide = { to: homeHeight() };
       dirty = true;
     },
-    lift(id) { for (const p of pieces) p.target = p.id === id ? Math.min(0.055, 0.03 + p.share * 0.1) : 0; },
     redraw() { dirty = true; },
     /** Picks up the mode's colours from the stylesheet. */
     recolour() { sky.recolour(); dirty = true; },

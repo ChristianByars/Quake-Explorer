@@ -1,6 +1,6 @@
 // Turns the flat plate outlines in data/plates.json into 3D puzzle pieces.
 import * as THREE from 'three';
-import { D, dir } from './geo.js';
+import { D, dir, nearestEdge, toLatLon } from './geo.js';
 
 export const PLATE_BASE = 0.972;
 const MAX_EDGE = 3; // degrees; longer edges would cut visibly under the curve
@@ -81,7 +81,7 @@ export function preparePlate(raw) {
     return odd;
   };
   return {
-    id: raw.id, name: raw.name, lat, lon, centre: c, body, lift,
+    id: raw.id, name: raw.name, centre: c, body, lift,
     share: raw.share,
     contains(p) {
       const [x, y] = flatten(p);
@@ -171,11 +171,15 @@ export function stripGeometry(plate) {
 
 /**
  * The line down the middle of every gap, once, as a flat ribbon the shader widens to a set number of pixels.
- * `pair` holds the numbers of the two plates it runs between.
+ * `pair` holds the numbers of the two plates it runs between. `lines` is where the ribbon runs, in rows like those of
+ * data/boundaries.json: a press has to find the line as it is drawn, and the outlines and the edges were simplified apart.
  */
-export function seamGeometry(plates) {
-  const pos = [], across = [], pair = [], idx = [], drawn = new Map();
-  const reach = plates.map(p => Math.cos((1 + Math.max(...p.body.flat(2).map(q => Math.hypot(...q)))) * D));
+export function seamGeometry(plates, edges) {
+  const pos = [], across = [], pair = [], idx = [], lines = [], drawn = new Map();
+  const number = new Map(plates.map((p, i) => [p.id, i]));
+  const own = plates.map(p => edges.filter(([, name]) => name.includes(p.id)));
+  /** The two plates that meet at a point on the edge of plate `me`, always in the same order. */
+  const between = (p, me) => nearestEdge(own[me], ...toLatLon(p)).pair.sort().join('-');
   // Both plates know the way down the middle of their gap, a hair apart. Whichever comes second leaves it to the first.
   const near = 0.1 * D, cell = x => Math.floor(x * 100) + 128, key = (x, y, z) => (x * 256 + y) * 256 + z;
   const remember = (who, a, b) => {
@@ -208,19 +212,36 @@ export function seamGeometry(plates) {
     return at;
   };
   plates.forEach((plate, me) => {
-    const other = p => plates.findIndex((q, i) => i !== me && p[0] * q.centre[0] + p[1] * q.centre[1] + p[2] * q.centre[2] > reach[i] && q.contains(p));
-    const draw = (line, them) => {
+    /** Adds a point to the ribbon, on a line heading along `t`. A point that does not follow on from the last one starts a new row. */
+    const put = (at, t, name, follows) => {
+      const w = [t[1] * at[2] - t[2] * at[1], t[2] * at[0] - t[0] * at[2], t[0] * at[1] - t[1] * at[0]], l = Math.hypot(...w) || 1, next = pair.length / 2;
+      for (const s of [1, -1]) { pos.push(...at); across.push(...w.map(x => (s * x) / l)); pair.push(...name.split('-').map(id => number.get(id))); }
+      if (follows) idx.push(next - 2, next - 1, next, next, next - 1, next + 1);
+      else lines.push([0, name, []]);
+      const [lat, lon] = toLatLon(at);
+      lines.at(-1)[2].push(lon, lat);
+    };
+    const draw = line => {
+      let last;
       line.forEach((at, i) => {
-        const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], t = b.map((x, n) => x - a[n]);
-        const w = [t[1] * at[2] - t[2] * at[1], t[2] * at[0] - t[0] * at[2], t[0] * at[1] - t[1] * at[0]], l = Math.hypot(...w) || 1, first = pair.length / 2;
-        for (const s of [1, -1]) { pos.push(...at); across.push(...w.map(x => (s * x) / l)); pair.push(me, them[i] < 0 ? me : them[i]); }
-        if (i + 1 < line.length) { idx.push(first, first + 1, first + 2, first + 2, first + 1, first + 3); remember(me, at, line[i + 1]); }
+        const from = line[Math.max(0, i - 1)], to = line[Math.min(line.length - 1, i + 1)], name = between(at, me);
+        if (i && name !== last) {
+          // Another neighbour takes over on the way here. The line is cut there, so each piece has one pair.
+          let a = from, b = at;
+          for (let n = 0; n < 8; n++) { const m = a.map((x, k) => (x + b[k]) / 2); if (between(m, me) === last) a = m; else b = m; }
+          const t = at.map((x, n) => x - from[n]);
+          put(b, t, last, true);
+          put(b, t, name, false);
+        }
+        put(at, to.map((x, n) => x - from[n]), name, i > 0);
+        if (i) remember(me, from, at);
+        last = name;
       });
     };
     for (const loop of outlines(plate).flat()) {
-      const fine = densify(loop, 0.5), line = grow(fine, GAP).map(plate.lift), beyond = grow(fine, GAP * 2 + 0.06).map(p => other(plate.lift(p)));
+      const fine = densify(loop, 0.5), line = grow(fine, GAP).map(plate.lift);
       const n = line.length, known = line.map(p => !!there(p, me)), start = known.indexOf(true);
-      if (start < 0) { draw([...line, line[0]], [...beyond, beyond[0]]); continue; }
+      if (start < 0) { draw([...line, line[0]]); continue; }
       for (let i = 0; i < n;) {
         const from = (start + i) % n;
         let k = 1;
@@ -231,7 +252,7 @@ export function seamGeometry(plates) {
         const run = [leaves(line[from], line[ids[0]], me), ...ids.map(m => line[m]), leaves(line[to], line[ids.at(-1)], me)];
         const long = run.reduce((sum, p, m) => (m ? sum + Math.hypot(...p.map((x, q) => x - run[m - 1][q])) : 0), 0);
         // The two sides of a sharp corner never quite agree. That is not another edge.
-        if (long > 0.4 * D) draw(run, [beyond[ids[0]], ...ids.map(m => beyond[m]), beyond[ids.at(-1)]]);
+        if (long > 0.4 * D) draw(run);
       }
     }
   });
@@ -240,22 +261,22 @@ export function seamGeometry(plates) {
   g.setAttribute('across', new THREE.Float32BufferAttribute(across, 3));
   g.setAttribute('pair', new THREE.Float32BufferAttribute(pair, 2));
   g.setIndex(idx);
-  return g;
+  return { geometry: g, lines };
 }
 
-/** Draws the seams. `lift` holds how far up each plate is: a seam goes while either of its plates is off the ground. */
-export function seamMaterial(count, tint) {
+/** Draws the seams, or just those between the pair of plates in `only`. */
+export function seamMaterial(tint, strength) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { tint: { value: tint }, reach: { value: 0 }, strength: { value: 0.72 }, lift: { value: new Float32Array(count) } },
-    vertexShader: `attribute vec3 across; attribute vec2 pair; uniform float reach, lift[${count}]; varying float vOn;
+    uniforms: { tint: { value: tint }, reach: { value: 0 }, strength: { value: strength }, only: { value: new THREE.Vector2(-1, -1) } },
+    vertexShader: `attribute vec3 across; attribute vec2 pair; uniform float reach; uniform vec2 only;
       void main(){
-        vOn=1.-smoothstep(0.,.006,max(lift[int(pair.x)],lift[int(pair.y)]));
         gl_Position=projectionMatrix*(modelViewMatrix*vec4(position*1.0003+across*reach,1.));
+        if(only.x>=0.&&pair!=only) gl_Position=vec4(2.,2.,2.,1.);
       }`,
-    fragmentShader: `uniform vec3 tint; uniform float strength; varying float vOn;
+    fragmentShader: `uniform vec3 tint; uniform float strength;
       void main(){
-        gl_FragColor=vec4(tint,strength*vOn);
+        gl_FragColor=vec4(tint,strength);
         #include <colorspace_fragment>
       }`,
   });

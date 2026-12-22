@@ -19,7 +19,7 @@ const [plates, borders, edges, countries] = await Promise.all(['plates.json', 'b
 });
 
 let globe;
-try { globe = createGlobe($('globe'), { plates, borders, phone: phone.matches }); } catch (e) {
+try { globe = createGlobe($('globe'), { plates, borders, edges, phone: phone.matches }); } catch (e) {
   $('fail').hidden = false;
   $('fail').textContent = 'This browser could not start 3D graphics. Turn on hardware acceleration or try another browser.';
   throw e;
@@ -89,27 +89,15 @@ function ruler(km) {
     el('div.at' + (y > 70 ? '.low' : ''), { style: `top:${y}%` }, el('i'), el('b', null, `${Math.round(km)} km down`)));
 }
 function depthText(km) {
-  if (km < 70) return `Shallow. Quakes this close to the surface shake it hardest. The deepest hole ever drilled is 12 km.`;
+  if (km < G.SHALLOW) return `Shallow. Quakes this close to the surface shake it hardest. The deepest hole ever drilled is 12 km.`;
   if (km < 300) return 'At this depth the shaking spreads out before it reaches the surface.';
   return 'Very deep: it broke inside a plate that is sinking into the mantle, so the surface shook gently for a quake this size.';
 }
-function whyHere(lat, lon) {
-  const e = G.nearestEdge(edges, lat, lon);
-  if (e.km > 250) return [el('p', null, 'Far from any plate edge. Rarer quakes like this happen where old faults inside a plate give way.')];
-  const [a, b] = e.pair;
-  const lift = id => el('button.choice', { type: 'button', 'aria-pressed': 'false', onclick: ev => {
-    const on = ev.currentTarget.getAttribute('aria-pressed') !== 'true';
-    for (const x of ev.currentTarget.parentNode.children) x.setAttribute('aria-pressed', 'false');
-    ev.currentTarget.setAttribute('aria-pressed', on);
-    globe.lift(on ? id : null);
-    if (on) globe.flyTo(lat, lon, 7000);
-  } }, plateName(id));
-  const where = e.km < 15 ? 'Right on' : `${G.span(e.km)} from`;
-  return [
-    el('p', null, e.subduction ? `${where} the edge where these two plates meet and one dives under the other. The biggest quakes on Earth happen at edges like this.` : `${where} the edge where these two plates push together, pull apart or slide past each other.`),
-    el('p.choices', { style: 'margin-top:10px' }, lift(a), b && b !== a && lift(b)),
-    el('p.fine', { style: 'margin-top:8px' }, 'Press a plate to lift it.'),
-  ];
+/** Which plate a quake is on. The map can't tell close to a line, so then it names both. */
+function whereText(q) {
+  const { km, pair } = G.nearestEdge(edges, q.lat, q.lon), { edge, under } = G.placing(km, q.depth);
+  const plate = !edge && globe.plateAt(q.lat, q.lon);
+  return `${under ? 'Under' : 'On'} the ${plate ? plateName(plate.id) : `edge of the ${pair.map(plateName).join(' and the ')}`}`;
 }
 
 function energyText(m) {
@@ -120,7 +108,6 @@ function energyText(m) {
 function select(item, at) {
   S.sel = item && { item, ...at };
   $('ping').hidden = !item;
-  globe.lift(null);
   globe.redraw();
 }
 const clearSelection = () => { select(null); refreshCurrent(); };
@@ -133,15 +120,16 @@ function quakeRow(q) {
 }
 function showQuake(q, { fly = true } = {}) {
   clearCard();
+  hold(null);
   // The bigger the quake, the wider the view.
   if (fly) globe.flyTo(q.lat, q.lon, Math.max(3200, Math.min(9000, 3200 + (q.mag - 7) * 4000)));
   openCard([
     mag(q.mag), el('p.title', null, q.place),
     el('p.quiet', null, q.famous ? q.date : `${when(q.time)}, your time`),
+    el('p.quiet', null, whereText(q)),
     q.text && el('p', { style: 'margin-top:12px' }, q.text),
     el('h2', null, 'How deep'), ruler(q.depth), el('p', null, depthText(q.depth)),
     el('h2', null, `How strong: ${G.sizeWord(q.mag).toLowerCase()}`), el('p', null, energyText(q.mag)),
-    el('h2', null, 'Why here'), ...whyHere(q.lat, q.lon),
     /^https:\/\//.test(q.url || '') && el('p', { style: 'margin-top:20px' }, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, 'Read the USGS report')),
   ], { onclose: clearSelection });
   select(q, { lat: q.lat, lon: q.lon, r: G.dotSize(q.mag) });
@@ -156,20 +144,6 @@ function showCrowd(quakes) {
     el('ul.rows', { style: 'margin-top:12px' }, [...quakes].sort((a, b) => b.mag - a.mag).map(quakeRow)),
   ]);
   clearSelection();
-}
-function showPlate(p) {
-  clearCard();
-  const near = S.quakes.filter(q => { const e = G.nearestEdge(edges, q.lat, q.lon); return e.km < 250 && e.pair.includes(p.id); });
-  const next = [...new Set(edges.flatMap(e => { const x = e[1].match(/[A-Z]{2}/g); return x.includes(p.id) ? x.filter(c => c !== p.id) : []; }))];
-  const share = p.share * 100;
-  openCard([
-    el('p.title', { style: 'margin-top:4px' }, plateName(p.id)),
-    el('p', null, `One of ${plates.length} pieces of the Earth's outer shell on this map. It covers ${share >= 1 ? Math.round(share) + '%' : 'less than 1%'} of the planet.`),
-    el('h2', null, 'Its edges this week'), el('p', null, near.length ? `${near.length} earthquake${near.length === 1 ? '' : 's'}, the strongest ${M(Math.max(...near.map(q => q.mag)))}.` : 'No earthquakes of 2.5 or more.'),
-    el('h2', null, 'It touches'), el('p.choices', null, next.map(id => el('button.choice', { type: 'button', onclick: () => { const q = globe.pieces.find(x => x.id === id); globe.flyTo(q.lat, q.lon, Math.max(4500, Math.sqrt(q.share) * 26000)); showPlate(q); } }, plateName(id)))),
-  ], { onclose: () => globe.lift(null) });
-  clearSelection();
-  globe.lift(p.id);
 }
 function showPlace(p) {
   clearCard();
@@ -293,6 +267,7 @@ function fade(until) {
 function setMode(m, { quiet } = {}) {
   clearCard();
   dismiss();
+  hold(null);
   S.playing = false;
   S.mode = app.dataset.mode = document.documentElement.dataset.mode = m;
   fade(performance.now() + 400);
@@ -320,26 +295,51 @@ $('grip').addEventListener('click', () => { const tall = app.dataset.tall !== 't
   $('grip').addEventListener('pointerdown', e => { y0 = e.clientY; $('grip').setPointerCapture(e.pointerId); });
   $('grip').addEventListener('pointerup', e => { const d = e.clientY - y0; if (Math.abs(d) > 24) { app.dataset.tall = d < 0; $('grip').setAttribute('aria-expanded', String(d < 0)); $('grip').addEventListener('click', ev => ev.stopImmediatePropagation(), { once: true, capture: true }); } });
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && e.target !== $('find-text')) dismiss(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && e.target !== $('find-text')) { hold(null); dismiss(); } });
 
 /* ================= the globe's own controls ================= */
 for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', act);
+const tip = $('tip'), lineTip = $('line-tip');
+/** Puts a label beside a point on the globe, left of `right`. */
+function putTip(n, x, y, right = globe.size().W) {
+  n.hidden = false;
+  n.style.transform = `translate(${Math.min(right - n.offsetWidth - 8, x + 16)}px,${y > 90 ? y - n.offsetHeight - 12 : y + 20}px)`;
+}
+/** Where the open card starts, or the right edge of the stage. */
+const cardEdge = () => { const { W, inset } = globe.size(); return W - inset.right; };
+/** The plate line someone pressed: its two plates, and where the press was. It stays lit until the next press. */
+let held = null;
+function light(line) {
+  globe.light(line?.pair);
+  lineTip.hidden = !line;
+  if (line) lineTip.textContent = line.pair.map(plateName).join(' and ');
+}
+function hold(line) {
+  held = line;
+  light(line);
+}
 globe.on.pick = p => {
-  if (!p) return;
-  if (p.type === 'quake') p.items.length > 1 ? showCrowd(p.items) : showQuake(p.items[0]);
-  else if (p.plate) showPlate(p.plate);
+  hold(p?.type === 'line' ? p : null);
+  if (p?.type === 'quake') p.items.length > 1 ? showCrowd(p.items) : showQuake(p.items[0]);
 };
-const tip = $('tip');
 globe.on.hover = (p, x, y) => {
-  if (!p || p.type === 'ground') { tip.hidden = true; return; }
+  if (!held) {
+    light(p?.type === 'line' ? p : null);
+    if (p?.type === 'line') putTip(lineTip, x, y, cardEdge());
+  }
+  if (p?.type !== 'quake') { tip.hidden = true; return; }
   const [q] = p.items, more = p.items.length - 1;
   tip.replaceChildren(el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end)), more ? el('small', null, `and ${more} more here`) : '');
-  tip.hidden = false;
-  const { W } = globe.size();
-  tip.style.transform = `translate(${Math.min(W - tip.offsetWidth - 8, x + 16)}px,${y > 90 ? y - tip.offsetHeight - 12 : y + 20}px)`;
+  putTip(tip, x, y);
 };
 globe.on.drawn = now => {
   labels.drawn(now);
+  if (held) {
+    // The label goes when its place is round the back, off the stage or behind the card.
+    const p = globe.project(held.lat, held.lon), { H } = globe.size();
+    if (p && p.x > 0 && p.x < cardEdge() && p.y > 0 && p.y < H) putTip(lineTip, p.x, p.y, cardEdge());
+    else lineTip.hidden = true;
+  }
   if (S.sel?.lat != null) {
     const p = !globe.landing && globe.project(S.sel.lat, S.sel.lon);
     $('ping').hidden = !p;

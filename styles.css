@@ -128,9 +128,10 @@ button.label.pin::after { content: ""; position: absolute; inset: -8px 0; } /* 4
 #ping::before, #ping::after { content: ""; position: absolute; width: calc(2 * var(--r)); height: calc(2 * var(--r)); left: calc(-1 * var(--r) - 3px); top: calc(-1 * var(--r) - 3px); border-radius: 50%; border: 3px solid var(--ring); box-shadow: 0 0 0 2px var(--outline); }
 #ping::after { animation: ping 2.2s ease-out infinite; }
 @keyframes ping { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
-#tip { position: absolute; left: 0; top: 0; pointer-events: none; border: 1.5px solid var(--edge); background: var(--solid); color: var(--on-solid); border-radius: var(--corner); padding: 7px 12px 8px; font-size: 15.5px; line-height: 1.3; max-width: 270px; z-index: 4; }
-#tip b { font-weight: 700; }
-#tip small { display: block; opacity: .92; font-size: 14px; }
+.tip { position: absolute; left: 0; top: 0; pointer-events: none; border: 1.5px solid var(--edge); background: var(--solid); color: var(--on-solid); border-radius: var(--corner); padding: 7px 12px 8px; font-size: 15.5px; line-height: 1.3; max-width: 270px; z-index: 4; }
+#line-tip { max-width: calc(100% - 16px); }
+.tip b { font-weight: 700; }
+.tip small { display: block; opacity: .92; font-size: 14px; }
 
 .icon { width: 48px; height: 48px; border-radius: var(--corner); border: 2px solid var(--edge); background: var(--solid); color: var(--on-solid); display: grid; place-items: center; flex: none; }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -156,8 +157,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #card h2 { font-size: 18px; margin: 24px 0 4px; }
 #card .title { font: 700 27px/1.12 var(--font); margin: 10px 0 8px; text-wrap: balance; }
 #card .mag { display: block; font-size: 84px; color: var(--accent); }
-#card .choice { border-color: var(--on-card); }
-#card .choice[aria-pressed=true] { background: var(--on-card); border-color: var(--on-card); color: var(--card); }
 #card .rows .mag { font-size: 24px; display: inline; margin: 0; }
 .quiet { opacity: .82; }
 .ruler { position: relative; height: 168px; margin: 8px 0 10px; background: linear-gradient(var(--crust) 0 5%, var(--mantle-up) 5% 58.6%, var(--mantle-mid) 58.6% 94.3%, var(--mantle-low) 94.3%); color: var(--label); font-size: 14px; line-height: 1; overflow: hidden; border-radius: var(--corner); }
@@ -166,7 +165,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .ruler .at i { position: absolute; left: 26px; top: -11px; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--outline); background: var(--label); }
 .ruler .at b { position: absolute; left: 56px; top: 7px; background: var(--card); padding: 4px 7px; font-size: 15px; }
 .ruler .at.low b { top: -31px; }
-#card .fine { opacity: .8; }
 
 /* ---------- time bar ---------- */
 #time { background: var(--panel); display: grid; grid-template-columns: 48px minmax(0, 1fr) 168px; gap: 30px; align-items: center; padding: 5px 22px; z-index: 4; }
@@ -191,7 +189,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .choice:not([aria-pressed=true]):hover { background: var(--panel-hover); }
   button.label.pin:hover { background: var(--accent); color: var(--on-accent); }
   .icon:hover, .solid:hover { background: var(--accent); color: var(--on-accent); }
-  #card .choice:not([aria-pressed=true]):hover { background: var(--card-raise); }
   #card .rows button:hover { background: var(--card-raise); }
   #play:hover { background: var(--ink); color: var(--panel); }
 }
