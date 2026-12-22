@@ -1,0 +1,13 @@
+# Local issues and specs
+.scratch/
+
+# Editor and agent files
+.claude/
+.vscode/
+.playwright-mcp/
+
+# Generated
+graphify-out/
+
+# macOS
+.DS_Store
