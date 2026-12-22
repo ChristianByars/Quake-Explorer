@@ -4,7 +4,6 @@ import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
-import { createSwitcher } from './switcher.js'; // temporary: for picking a font and a globe colour
 import { moments } from './waves.js';
 import { PLATE, HIST, CITIES, WHAT, MMI, MMIC } from './events.js';
 
@@ -32,9 +31,7 @@ const small = phone.matches || globe.maxTexture < 5400 ? '-small' : '';
 globe.dress({ photo: `data/earth${small}.jpg`, slopes: `data/slopes${small}.jpg` });
 const labels = createLabels($('labels'), globe, { countries });
 const time = createTimeline($('time'));
-const retype = () => { labels.retype(); time.lay(); };
-document.fonts.addEventListener('loadingdone', retype);
-createSwitcher(globe, retype);
+document.fonts.addEventListener('loadingdone', () => { labels.retype(); time.lay(); });
 
 const S = {
   mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0,

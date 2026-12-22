@@ -109,6 +109,7 @@ export function createDetail(renderer, calm) {
 
   return {
     uniforms, clear,
+    // These two are for browser checks.
     get busy() { return asked.size > 0 || stale; },
     shown: () => [...have.keys()],
     /** Asks for the tiles a view needs, and drops requests that no longer matter. */

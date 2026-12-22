@@ -723,6 +723,6 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     redraw() { dirty = true; },
     /** Picks up the mode's colours from the stylesheet. */
     recolour() { sky.recolour(); dirty = true; },
-    world, scene, detail, ground3d, sky,
+    world, scene, detail,
   };
 }

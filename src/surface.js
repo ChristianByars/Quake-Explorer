@@ -28,7 +28,7 @@ export function groundMaterial(clippingPlanes, detail, colours) {
     clipping: true,
     clippingPlanes,
     uniforms: {
-      photo: { value: null }, photoOn: { value: 0 }, slopes: { value: null }, slopesOn: { value: 0 }, rich: { value: 0 },
+      photo: { value: null }, photoOn: { value: 0 }, slopes: { value: null }, slopesOn: { value: 0 },
       plain: { value: colours.plain }, rock: { value: colours.rock }, ember: { value: colours.ember }, ...detail,
     },
     vertexShader: `#include <clipping_planes_pars_vertex>
@@ -46,7 +46,7 @@ export function groundMaterial(clippingPlanes, detail, colours) {
     fragmentShader: `#include <clipping_planes_pars_fragment>
       precision highp sampler2DArray;
       uniform sampler2D photo, slopes, pages; uniform sampler2DArray tiles;
-      uniform float photoOn, slopesOn, detail, rich; uniform vec3 plain;
+      uniform float photoOn, slopesOn, detail; uniform vec3 plain;
       varying vec3 vAt, vEye, vSun, vN; varying float vSide;
       const float TURN=6.283185307;
       ${NOISE} ${ROCK}
@@ -71,12 +71,6 @@ export function groundMaterial(clippingPlanes, detail, colours) {
           if(cell.b>0.) fine=piece(cell.b,floor(cell.g/4.),uv,gx,gy);
           if(cell.r>0.) fine=mix(fine,piece(cell.r,mod(cell.g,4.),uv,gx,gy),cell.a/255.);
           c=mix(c,fine,detail);
-        }
-        if(rich>0.){
-          vec3 g=sRGBTransferOETF(vec4(c,1.)).rgb;
-          g=mix(vec3(dot(g,vec3(.2126,.7152,.0722))),g,1.2);
-          g=(g-.32)*1.08+.32;
-          c=mix(c,sRGBTransferEOTF(vec4(clamp(g,0.,1.),1.)).rgb,rich);
         }
         float light=dot(d,vSun), shade=mix(.42,1.04,smoothstep(-.42,.4,light));
         if(slopesOn>0.){
