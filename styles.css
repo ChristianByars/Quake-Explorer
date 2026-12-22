@@ -17,7 +17,7 @@
   --quiet: #a3b0bd;
   --dim: #6b7885;
   /* The highlight: what is on, chosen or playing. Never yellow, orange or red, which mean quakes. */
-  --pick: #e8edf2;
+  --pick: #5aa2ff;
   --pick-hover: color-mix(in srgb, var(--pick), white 40%);
   --on-pick: #0a1118;
   /* The globe */
