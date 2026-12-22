@@ -1,6 +1,6 @@
-// The time bar: plays and scrubs through the past week.
+// The time bar: plays and scrubs through the past week, or the part of it that was chosen.
 
-const THICK = 2; // pixels: the line, and each mark on it. styles.css makes the canvas this much wider than the week.
+const THICK = 2; // pixels: the line, and each mark on it. styles.css makes the canvas this much wider than the line.
 
 export function createTimeline(root) {
   const canvas = root.querySelector('canvas'), range = root.querySelector('input'), play = root.querySelector('button');
@@ -10,7 +10,7 @@ export function createTimeline(root) {
   let view = null, marks = [], chosen = 1;
 
   function paint() {
-    // The canvas hangs over each end of the week by half a mark, so the first and last are not cut in half.
+    // The canvas hangs over each end of the line by half a mark, so the first and last are not cut in half.
     const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth - THICK, h = canvas.clientHeight;
     if (w <= 0) return;
     const wide = Math.round((w + THICK) * dpr), high = Math.round(h * dpr);

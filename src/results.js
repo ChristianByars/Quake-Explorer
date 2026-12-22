@@ -4,7 +4,7 @@ import { D, DEEP, RE, SHALLOW, dir, distance, toLatLon } from './geo.js';
 
 const DAY = 864e5;
 export const NEAR = 500; // km: how far from a place its quakes are looked for
-const CITY = 2200; // km of ground across the view, when it shows a city
+export const CITY = 2200; // km of ground across the view, when it shows a city
 const WIDEST = 60; // degrees from the middle of the view to the furthest quake. Beyond that, dots are squashed against the rim.
 
 /** Every filter off. */
@@ -73,7 +73,7 @@ export function results({ quakes, places = [], text = '', filters = ALL, sort = 
   let named = quakes, near = null;
   if (said) {
     named = quakes.filter(q => keys(q).some(key => says(key, said)));
-    const place = named.length ? null : bestPlace(places, said);
+    const place = named.length || !quakes.length ? null : bestPlace(places, said);
     if (place) {
       named = quakes.filter(q => distance(place.lat, place.lon, q.lat, q.lon) <= NEAR);
       near = { place, count: named.length };

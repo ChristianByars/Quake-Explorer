@@ -181,13 +181,18 @@ test('filters narrow the quakes near a place, but not the count of them', () => 
   assert.deepEqual([found.near.count, found.list.length], [20, 0]);
 });
 
+test('before the quakes have loaded, a search says nothing about places', () => {
+  const found = results({ quakes: [], text: 'japan', places });
+  assert.deepEqual([found.near, found.face], [null, null]);
+});
+
 test('text that matches nothing finds nothing', () => {
   const found = search('qqqq');
   assert.deepEqual([found.list.length, found.marks.length, found.near, found.face, found.total], [0, 0, null, null, 400]);
 });
 
 test('which place is meant: the whole name first, then names that start that way, then later words, bigger places first', () => {
-  const best = (text, ...all) => results({ quakes: [], text, places: all.map(name => ({ name, lat: 0, lon: 0 })) }).near?.place.name;
+  const best = (text, ...all) => results({ quakes: [quake('Elsewhere')], text, places: all.map(name => ({ name, lat: 0, lon: 0 })) }).near?.place.name;
   assert.equal(best('york', 'New York', 'Yorkton', 'York'), 'York');
   assert.equal(best('york', 'New York', 'Yorkton'), 'Yorkton');
   assert.equal(best('york', 'New York', 'East York'), 'New York');

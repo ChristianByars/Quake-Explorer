@@ -5,7 +5,7 @@ import { createLabels } from './labels.js';
 import { createOpening } from './opening.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
-import { ALL, NEAR, filtersOn, results } from './results.js';
+import { ALL, CITY, NEAR, filtersOn, results } from './results.js';
 import { FAMOUS, PLATE } from './events.js';
 
 const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
@@ -34,11 +34,11 @@ const labels = createLabels($('labels'), globe, { countries });
 const time = createTimeline($('time'));
 document.fonts.addEventListener('loadingdone', () => { labels.retype(); time.lay(); });
 
-/** `start` and `end` are the ends of the time bar, and `week` is its handle, from 0 to 1. `felt`: the quakes came with felt reports. */
+/** `start` and `end` are the ends of the time bar, and `at` is its handle, from 0 to 1. `felt`: the quakes came with felt reports. */
 const S = {
   mode: 'week', quakes: [], start: 0, end: 0, live: false, felt: false,
   text: '', filters: { ...ALL }, sort: 'newest',
-  sel: null, week: 1, playing: false, unfolded: false,
+  sel: null, at: 1, playing: false, unfolded: false,
 };
 const M = (x, d = 1) => 'M' + x.toFixed(d);
 const plateName = code => (PLATE[code] || plates.find(p => p.id === code)?.name || code) + ' plate';
@@ -48,7 +48,7 @@ const when = t => new Date(t).toLocaleString([], { weekday: 'long', month: 'shor
 /** The details that are open, and before them the ones Back returns to. Empty while the list shows. */
 const trail = [];
 /** Where the list was when it made room: the rows in view, and what had the focus. */
-let left = null;
+let listWas = null;
 const backBar = el('div.back', null, el('button', { type: 'button', onclick: () => back() }, svg('M20 12H5M11 5.5L4.5 12l6.5 6.5'), 'Back'));
 
 /**
@@ -58,8 +58,8 @@ const backBar = el('div.back', null, el('button', { type: 'button', onclick: () 
 function open(view, step) {
   const active = document.activeElement, inside = cardBox.contains(active), now = trail.at(-1);
   search.settle();
-  if (!now) left = { spot: spot(), focus: active };
-  else if (!inside) left.focus = active;
+  if (!now) listWas = { spot: spot(), focus: active };
+  else if (!inside) listWas.focus = active;
   if (now && step) Object.assign(now, { scroll: cardBox.scrollTop, focus: active });
   else trail.length = 0;
   trail.push(view);
@@ -92,10 +92,10 @@ function toList() {
   delete app.dataset.card;
   select(null);
   pinNames();
-  putBack(left.spot);
+  putBack(listWas.spot);
   if (!inside) return;
   const row = rows.get(last?.id);
-  ([left.focus, row?.firstChild].find(n => n?.offsetParent) || browse).focus({ preventScroll: true });
+  ([listWas.focus, row?.firstChild].find(n => n?.offsetParent) || browse).focus({ preventScroll: true });
 }
 function svg(d) {
   const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -166,7 +166,7 @@ function showCrowd(quakes) {
 function showPlace(p) {
   if (S.mode !== 'week') setMode('week', { quiet: true });
   hold(null);
-  globe.flyTo(p.lat, p.lon, 2200);
+  globe.flyTo(p.lat, p.lon, CITY);
   const near = S.quakes.map(q => ({ q, km: G.distance(p.lat, p.lon, q.lat, q.lon) })).filter(x => x.km <= NEAR).sort((a, b) => a.km - b.km);
   const edge = G.nearestEdge(edges, p.lat, p.lon);
   open({ item: p, at: { lat: p.lat, lon: p.lon, r: 9 }, pin: { text: p.name, lat: p.lat, lon: p.lon, under: 14 }, kids: [
@@ -191,14 +191,14 @@ let found = results({ quakes: [] });
 /** Draws what the search, the filters, the sort and the time bar leave. `keep` holds the list still for whoever is reading it. */
 function update(keep) {
   const week = S.mode === 'week';
-  found = results({ quakes: week ? S.quakes : FAMOUS, places, text: S.text, sort: S.sort, ...(week && { filters: S.filters, end: S.end, at: S.week }) });
+  found = results({ quakes: week ? S.quakes : FAMOUS, places, text: S.text, sort: S.sort, ...(week && { filters: S.filters, end: S.end, at: S.at }) });
   sizeQuakes();
   drawPanel(keep);
   pinNames();
 }
 /** The search or a filter changed. */
 function chosen({ stretch } = {}) {
-  if (stretch) { S.playing = false; S.week = 1; weekTime(); }
+  if (stretch) { S.playing = false; S.at = 1; weekTime(); }
   update();
   drawMarks();
 }
@@ -208,9 +208,9 @@ function filter(change) {
   chosen({ stretch: S.filters.days !== days });
 }
 
-const cursor = () => S.start + (S.end - S.start) * S.week;
+const cursor = () => S.start + (S.end - S.start) * S.at;
 function sizeQuakes() {
-  const on = new Set(found.list), now = cursor(), full = S.mode !== 'week' || S.week >= 1;
+  const on = new Set(found.list), now = cursor(), full = S.mode !== 'week' || S.at >= 1;
   globe.quakes.size(q => {
     if (!on.has(q)) return 0;
     const fresh = full ? 0 : Math.max(0, 1 - (now - q.time) / (5 * 36e5));
@@ -235,12 +235,13 @@ function choice(text, change, on) {
   choices.push([b, on]);
   return b;
 }
-const group = (name, title, options) => [el('h2', { id: 'by-' + name }, title), el('div.choices', { role: 'group', 'aria-labelledby': 'by-' + name }, options.map(([value, text]) => choice(text, () => ({ [name]: value }), () => S.filters[name] === value)))];
+const titled = (name, title, ...buttons) => el('div', null, el('h2', { id: 'by-' + name }, title), el('div.choices', { role: 'group', 'aria-labelledby': 'by-' + name }, ...buttons));
+const group = (name, title, options) => titled(name, title, ...options.map(([value, text]) => choice(text, () => ({ [name]: value }), () => S.filters[name] === value)));
 const UI = {
   lead: el('p.lead', null, 'Ten quakes that changed what we know. Pick one to see what happened.'),
   open: el('button.choice', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'filters', onclick: () => { S.unfolded = !S.unfolded; drawPanel(); } }),
   sort: el('select.choice', { 'aria-label': 'Sort by', onchange: () => { S.sort = UI.sort.value; update(); } }, [['newest', 'Newest'], ['strongest', 'Strongest'], ['deepest', 'Deepest']].map(([value, text]) => el('option', { value }, text))),
-  felt: el('div', null, el('h2', { id: 'by-felt' }, 'Felt'), el('div.choices', { role: 'group', 'aria-labelledby': 'by-felt' }, choice('Only quakes people felt', () => ({ felt: !S.filters.felt }), () => S.filters.felt))),
+  felt: titled('felt', 'Felt', choice('Only quakes people felt', () => ({ felt: !S.filters.felt }), () => S.filters.felt)),
   count: el('p'),
   clear: el('button.choice', { type: 'button', onclick: clearAll }, 'Clear'),
   near: el('p.note'),
@@ -281,9 +282,11 @@ function drawRows() {
   let at = UI.list.firstChild;
   for (const li of next) if (li === at) at = at.nextSibling; else UI.list.insertBefore(li, at);
 }
+let marked = null; // it may be out of the list for now
 function markRow() {
-  UI.list.querySelector('[aria-current]')?.removeAttribute('aria-current');
-  if (S.sel) rows.get(S.sel.item.id)?.firstChild.setAttribute('aria-current', 'true');
+  marked?.removeAttribute('aria-current');
+  marked = S.sel && rows.get(S.sel.item.id)?.firstChild;
+  marked?.setAttribute('aria-current', 'true');
 }
 /** The rows in view and how far down each one is, to find the same spot again. */
 function spot() {
@@ -334,13 +337,14 @@ function drawPanel(keep) {
 }
 const source = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener' }, text);
 // The NASA and NOAA credits are in the words those sources ask for, the same as in the README.
-UI.credits = el('details.fine', null, el('summary', null, 'Sources'), el('p', null,
+const credits = () => el('details.fine', null, el('summary', null, 'Sources'), el('p', null,
   'Earthquakes: ', source('https://earthquake.usgs.gov/earthquakes/feed/', 'USGS'),
   '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil (', source('https://opendatacommons.org/licenses/by/1-0/', 'ODC-By 1.0'), '), simplified here. Borders and places: ', source('https://www.naturalearthdata.com/', 'Natural Earth'),
   '. Photo of the Earth: Blue Marble: Next Generation, ', source('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/', 'NASA Earth Observatory'),
   '. Mountains and trenches: NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. NOAA National Centers for Environmental Information. ', source('https://doi.org/10.25921/fd45-gt74', 'DOI: 10.25921/fd45-gt74'),
   '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
   ', part of NASA\'s Earth Science Data and Information System (ESDIS).'));
+UI.credits = credits();
 $('key').append(key());
 browse.append(UI.lead, el('div.tools', null, UI.open, el('div', null, UI.sort)), UI.filters, key(), el('div.count', null, UI.count, UI.clear), UI.near, UI.none, UI.saved, UI.list, UI.live, UI.credits);
 
@@ -364,13 +368,13 @@ function weekTime() {
   time.show({
     name: `Time in the past ${days === 1 ? '24 hours' : days === 3 ? '3 days' : 'week'}`, days: ticks(),
     scrub: v => { S.playing = false; setWeek(v); },
-    play: () => { S.playing = !S.playing; if (S.playing && S.week >= 1) S.week = 0; time.playing(S.playing); if (S.playing) toList(); },
+    play: () => { S.playing = !S.playing; if (S.playing && S.at >= 1) S.at = 0; time.playing(S.playing); if (S.playing) toList(); },
   });
-  setWeek(S.week);
+  setWeek(S.at);
   drawMarks();
 }
 function setWeek(v) {
-  S.week = v;
+  S.at = v;
   time.set(v, v >= 1 ? 'Now' : new Date(cursor()).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' }));
   time.playing(S.playing);
   update(true);
@@ -476,7 +480,7 @@ globe.on.drawn = now => {
 globe.on.frame = (dt, now) => {
   for (const step of opening.next(now, globe.busy)) OPENING[step]();
   if (!S.playing || S.mode !== 'week') return;
-  const v = Math.min(1, S.week + dt / 16000);
+  const v = Math.min(1, S.at + dt / 16000);
   if (v >= 1) S.playing = false;
   setWeek(v);
 };
@@ -527,7 +531,7 @@ let cityRows = null;
 /** The cities, for the globe's labels and for searches. They come after everything else, or as soon as someone goes to the search box. */
 const loadCities = () => (cityRows ??= get('cities.json').then(all => {
   labels.setCities(all);
-  places = [...places, ...all.map(([name, where, lat, lon]) => ({ name, where, lat, lon }))];
+  places = [...places, ...all.map(([name, , lat, lon]) => ({ name, lat, lon }))];
   if (!S.text) return;
   const lost = !found.face;
   chosen();
@@ -538,7 +542,7 @@ phone.addEventListener('change', () => { layout(); if (S.mode === 'week') weekTi
 
 /* ================= data in ================= */
 function load(feed, live) {
-  const same = S.sel?.item.id;
+  const same = S.sel?.item.id, first = !S.quakes.length;
   S.end = feed.metadata?.generated || Date.now();
   // The feed also lists explosions and the like. The saved week has no types, and is all earthquakes.
   S.quakes = feed.features.map(({ properties: p, geometry: { coordinates: [lon, lat, km] } }) => ({ type: p.type, id: p.url, mag: p.mag, place: p.place || 'Unknown place', time: p.time, url: p.url, felt: p.felt, lon, lat, depth: Math.max(0, km) }))
@@ -548,7 +552,10 @@ function load(feed, live) {
   opening.tell('data');
   // A refresh must not disturb what someone is looking at.
   if (same) { const q = S.quakes.find(x => x.id === same); if (q) S.sel.item = q; }
-  if (S.mode === 'week') { setDots(S.quakes); weekTime(); }
+  if (S.mode !== 'week') return;
+  setDots(S.quakes);
+  weekTime();
+  if (first && S.text) turn(); // someone was searching before there was anything to find
 }
 async function refresh() {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
