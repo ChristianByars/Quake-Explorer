@@ -188,7 +188,7 @@ function weekPanel() {
   const n = shown().length, top = S.quakes[0];
   if (!top) { browse.replaceChildren(el('p.lead', null, 'Loading this week\u2019s earthquakes.')); return; }
   const pick = (min, text) => el('button.choice', { type: 'button', 'aria-pressed': String(S.min === min), onclick: () => { S.min = min; weekPanel(); sizeQuakes(); drawMarks(); } }, text);
-  const at = browse.scrollTop;
+  const at = browse.scrollTop, sourcesOpen = !!browse.querySelector('details')?.open; // a refresh keeps both
   browse.replaceChildren(
     el('p.lead', null, `${S.quakes.length} earthquakes of 2.5 or more in the past seven days. Drag the globe, then press any dot.`),
     el('div.choices', { role: 'group', 'aria-label': 'Which quakes to show' }, pick(0, 'All'), pick(4.5, '4.5 and up'), pick(6, '6 and up')),
@@ -196,20 +196,20 @@ function weekPanel() {
     el('h2', null, S.min ? `Strongest of ${n}` : 'Strongest'),
     el('ul.rows', null, shown().slice(0, 12).map(quakeRow)),
     el('p.fine', null, S.live ? `Live from USGS, updated ${new Date(S.end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : `USGS can't be reached right now. This is a saved week ending ${new Date(S.end).toLocaleDateString([], { month: 'short', day: 'numeric' })}. Trying again every few minutes.`),
-    credits(),
+    credits(sourcesOpen),
   );
   browse.scrollTop = at;
   refreshCurrent();
 }
 const source = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener' }, text);
 // The NASA and NOAA credits are in the words those sources ask for, the same as in the README.
-const credits = () => el('p.fine', null,
+const credits = open => el('details.fine', { open }, el('summary', null, 'Sources'), el('p', null,
   'Earthquakes: ', source('https://earthquake.usgs.gov/earthquakes/feed/', 'USGS'),
-  '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil. Borders and places: ', source('https://www.naturalearthdata.com/', 'Natural Earth'),
+  '. Plates: Peter Bird (2003), mapped by Hugo Ahlenius, Nordpil (', source('https://opendatacommons.org/licenses/by/1-0/', 'ODC-By 1.0'), '), simplified here. Borders and places: ', source('https://www.naturalearthdata.com/', 'Natural Earth'),
   '. Photo of the Earth: Blue Marble: Next Generation, ', source('https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/', 'NASA Earth Observatory'),
   '. Mountains and trenches: NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. NOAA National Centers for Environmental Information. ', source('https://doi.org/10.25921/fd45-gt74', 'DOI: 10.25921/fd45-gt74'),
   '. Accessed December 21, 2026. We acknowledge the use of imagery provided by services from NASA\'s ', source('https://nasa-gibs.github.io/gibs-api-docs/', 'Global Imagery Browse Services (GIBS)'),
-  ', part of NASA\'s Earth Science Data and Information System (ESDIS). The stars are only a backdrop, not a map of the real sky.');
+  ', part of NASA\'s Earth Science Data and Information System (ESDIS).'));
 
 const drawMarks = () => time.marks(G.weekMarks(S.quakes, S.start, S.end, S.min));
 function weekTime() {

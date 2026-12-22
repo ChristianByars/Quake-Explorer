@@ -106,6 +106,8 @@ h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 .key i { box-sizing: content-box; justify-self: center; width: var(--dot); height: var(--dot); border-radius: 50%; border: 2px solid var(--ink); } /* the colour is as wide as on the globe before zooming; the column fits the widest dot and its border */
 .key + .rows { margin-top: 14px; }
 .fine { font-size: 14px; line-height: 1.45; opacity: .92; margin-top: 22px; }
+.fine + .fine { margin-top: 4px; }
+.fine summary { width: fit-content; padding: 12px 0; cursor: pointer; font-weight: 600; }
 .fine a, #card a { color: inherit; text-underline-offset: 3px; }
 
 /* ---------- on the globe ---------- */
