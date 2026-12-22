@@ -1,3 +1,5 @@
+import { magStep } from './geo.js';
+
 export const $ = id => document.getElementById(id);
 
 /** el('p.quiet', {onclick}, 'text', child, ...) */
@@ -17,7 +19,8 @@ export function el(spec, props, ...kids) {
 
 export const css = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
 
-export const mag = (M, tag = 'span') => el(tag + '.mag', null, M.toFixed(1));
+/** A magnitude in its dot's colour. Red needs large text to be readable: keep these at 24 px or more. */
+export const mag = M => el('span.mag', { style: `color:var(--${magStep(M)})` }, M.toFixed(1));
 
 export function row(M, title, detail, onclick, current) {
   return el('li', null, el('button', { type: 'button', onclick, 'aria-current': current ? 'true' : null }, mag(M), el('span', null, title, el('small', null, detail))));
