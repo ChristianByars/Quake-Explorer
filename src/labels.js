@@ -9,6 +9,9 @@ const SEAS = [
 /** Weight and size of each kind of name, as in styles.css. */
 const TYPE = { land: '700 13px ', city: '500 13px ', sea: '500 14.5px ', pin: '600 15px ' };
 
+const PIN = 30; // pixels: how tall a pin is, as in styles.css
+const REACH = 8; // pixels: how far above and below itself a pin can be pressed, as in styles.css
+
 export function createLabels(host, globe, { countries }) {
   const base = [
     ...SEAS,
@@ -34,8 +37,8 @@ export function createLabels(host, globe, { countries }) {
     live.set(l, n);
     return n;
   }
-  /** Pins hang below their dot, however big it is. */
-  const drop = l => (l.under ? l.under * globe.dotZoom() + 5 : 10);
+  /** How far a pin's top edge is below its place. It clears the dot, however big it is, and goes above it when `l.above` is set. */
+  const drop = l => { const gap = l.under ? l.under * globe.dotZoom() + 5 : 10; return l.above ? -gap - PIN : gap; };
   const move = (n, p, l) => { n.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y + (l.cls.startsWith('pin') ? drop(l) : 0)).toFixed(1)}px)`; };
 
   /** Few country names when the whole Earth is in view, more on the way in, and no limit once 4,000 km or less is showing. */
@@ -50,18 +53,27 @@ export function createLabels(host, globe, { countries }) {
     const from = host.getBoundingClientRect();
     const taken = [...host.parentElement.querySelectorAll('#zoom, #find')].filter(n => n.offsetParent).map(n => { const r = n.getBoundingClientRect(); return [r.left - from.left, r.top - from.top, r.right - from.left, r.bottom - from.top]; });
     const keep = new Set(), said = new Set();
+    // Nor does a name cover another pin's dot.
+    const dots = pinned.filter(l => l.under).flatMap(l => { const p = globe.project(l.lat, l.lon), d = l.under * globe.dotZoom(); return p ? [{ l, x: p.x, y: p.y, d }] : []; });
     const tryOne = l => {
       const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, pin ? 0.02 : 0.22);
       if (!p || (l.cls === 'sea' && said.has(l.text))) return;
-      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? 25 : 6), h = pin ? 30 : 17;
-      const top = p.y + (pin ? drop(l) : -h / 2), left = p.x - w / 2;
-      const r = [left, top, left + w, top + h];
+      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? 25 : 6), h = pin ? PIN : 17, left = p.x - w / 2;
       // A sea's name must not hang over the edge of the globe.
       if (l.cls === 'sea' && !(globe.ground(left - 6, p.y) && globe.ground(left + w + 6, p.y))) return;
-      if (r[0] < box[0] || r[1] < box[1] || r[2] > box[2] || r[3] > box[3]) return;
-      if (taken.some(t => r[0] < t[2] + 4 && r[2] + 4 > t[0] && r[1] < t[3] + 2 && r[3] + 2 > t[1])) return;
+      const reach = pin ? REACH : 2;
+      const fits = r => r[0] >= box[0] && r[1] >= box[1] && r[2] <= box[2] && r[3] <= box[3]
+        && !taken.some(t => r[0] < t[2] + 4 && r[2] + 4 > t[0] && r[1] < t[3] + 2 && r[3] + 2 > t[1])
+        && !dots.some(o => o.l !== l && r[0] < o.x + o.d + 4 && r[2] + 4 > o.x - o.d && r[1] < o.y + o.d + reach && r[3] + reach > o.y - o.d);
+      const at = top => [left, top, left + w, top + h];
+      let r;
+      if (pin) {
+        l.above = false;
+        r = at(p.y + drop(l));
+        if (!fits(r)) { l.above = true; r = at(p.y + drop(l)); }
+      } else r = at(p.y - h / 2);
+      if (!fits(r)) return;
       taken.push(r);
-      if (l.under) { const d = l.under * globe.dotZoom(); taken.push([p.x - d, p.y - d, p.x + d, p.y + d]); }
       said.add(l.text);
       keep.add(l);
       move(node(l), p, l);
