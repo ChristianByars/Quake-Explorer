@@ -24,10 +24,19 @@ test('segmentDistance measures to the line, not only its ends', () => {
   near(g.segmentDistance(1, 180, 0, 178, 0, -178), 111.2, 0.2);
 });
 
+const edges = JSON.parse(readFileSync(new URL('../data/boundaries.json', import.meta.url)));
+
+test('segmentDistance finds the nearest point of a slanted line far north', () => {
+  const line = [78, 0, 82, 30], steps = Array.from({ length: 4001 }, (_, i) => i / 4000);
+  for (const [lat, lon] of [[80.5, 10], [79, 20]]) {
+    const nearest = Math.min(...steps.map(f => g.distance(lat, lon, 78 + 4 * f, 30 * f)));
+    near(g.segmentDistance(lat, lon, ...line), nearest, nearest * 0.02);
+  }
+});
+
 test('nearestEdge finds the Japan Trench from Tohoku and names both plates', () => {
-  const edges = JSON.parse(readFileSync(new URL('../data/boundaries.json', import.meta.url)));
   const e = g.nearestEdge(edges, 38.3, 142.37);
-  assert.equal(e.subduction, true);
+  assert.deepEqual(Object.keys(e).sort(), ['km', 'pair']);
   assert.deepEqual([...e.pair].sort(), ['OK', 'PA']);
   assert.ok(e.km > 50 && e.km < 200, `${e.km} km`);
   // Skipping far rows must not change the answer.
@@ -36,6 +45,49 @@ test('nearestEdge finds the Japan Trench from Tohoku and names both plates', () 
     for (let i = 0; i + 3 < c.length; i += 2)
       slow = Math.min(slow, g.segmentDistance(38.3, 142.37, c[i + 1], c[i], c[i + 3], c[i + 2]));
   assert.equal(e.km, slow);
+});
+
+// How much of the screen a km takes up: with the whole Earth in view, and as close as the globe goes.
+const WIDE = 0.05, CLOSE = 4, MOUSE = 8, TOUCH = 18;
+
+test('a point on a plate line names its two plates, and the middle of a plate names none', () => {
+  const on = (lat, lon) => g.lineAt(edges, lat, lon, WIDE, MOUSE)?.toSorted() ?? null;
+  assert.deepEqual(on(-20, -11.8), ['AF', 'SA']); // Mid-Atlantic Ridge
+  assert.deepEqual(on(-23, -71.3), ['NZ', 'SA']); // Atacama Trench
+  assert.deepEqual(on(50.4, 180), ['NA', 'PA']); // Aleutian Trench, on the date line
+  assert.deepEqual(on(85, 8), ['EU', 'NA']); // Gakkel Ridge, close to the North Pole
+  for (const [lat, lon] of [[19.6, -155.5], [39, -98], [-25, 134], [-85, 0]]) assert.equal(on(lat, lon), null, `${lat}, ${lon}`);
+});
+
+test('a line can be hit up to 8 px away with a mouse and 18 px with a finger, at any zoom', () => {
+  const equator = [[0, 'AF-SO', [-3, 0, 3, 0]]], hit = (lat, zoom, slop) => !!g.lineAt(equator, lat, 0, zoom, slop);
+  // A degree is 111.2 km, so 8 px is 1.439 degrees when a km takes up 0.05 px, and 0.018 when it takes up 4.
+  for (const [zoom, slop, inside, outside] of [[WIDE, MOUSE, 1.43, 1.45], [WIDE, TOUCH, 3.23, 3.25], [CLOSE, MOUSE, 0.0179, 0.0181], [CLOSE, TOUCH, 0.0404, 0.0406]]) {
+    for (const side of [1, -1]) {
+      assert.equal(hit(side * inside, zoom, slop), true, `${side * inside} at ${zoom}`);
+      assert.equal(hit(side * outside, zoom, slop), false, `${side * outside} at ${zoom}`);
+    }
+  }
+});
+
+test('lines are found across the date line and close to the poles', () => {
+  const across = [[0, 'PA-AU', [178, 0, -178, 0]]];
+  for (const lon of [179.9, 180, -180, -179.9]) assert.deepEqual(g.lineAt(across, 1, lon, WIDE, MOUSE), ['PA', 'AU']);
+  assert.equal(g.lineAt(across, 2, 180, WIDE, MOUSE), null);
+  // At 85 degrees a degree of longitude is only 9.7 km, so 15 degrees past the end is 7 px, and 20 degrees is 10.
+  for (const pole of [1, -1]) {
+    const polar = [[0, 'EU-NA', [0, 85 * pole, 2, 85 * pole]]], hit = lon => !!g.lineAt(polar, 85 * pole, lon, WIDE, MOUSE);
+    assert.deepEqual([hit(1), hit(17), hit(22)], [true, true, false]);
+  }
+});
+
+test('the card puts a quake on a plate from 25 km off its edge, and under it from 70 km down', () => {
+  const says = (km, depth) => { const { edge, under } = g.placing(km, depth); return `${under ? 'under' : 'on'} ${edge ? 'edge' : 'plate'}`; };
+  assert.equal(says(25, 69.9), 'on plate');
+  assert.equal(says(24.9, 69.9), 'on edge');
+  assert.equal(says(25, 70), 'under plate');
+  assert.equal(says(24.9, 70), 'under edge');
+  assert.deepEqual([says(0, 0), says(2000, 631)], ['on edge', 'under plate']);
 });
 
 test('energy grows about 32 times per magnitude', () => {

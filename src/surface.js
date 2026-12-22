@@ -1,4 +1,4 @@
-// What the ground looks like: NASA's photo, light on its slopes, and warm rock where a plate has been lifted away.
+// What the ground looks like: NASA's photo, light on its slopes, and warm rock where a plate has yet to land.
 import * as THREE from 'three';
 import { FIRST, LAST, grid } from './tiles.js';
 
@@ -32,7 +32,7 @@ export function groundMaterial(detail, colours) {
     vertexShader: `attribute float side; varying vec3 vAt, vEye, vSun, vN; varying float vSide;
       void main(){
         vAt=position; vN=normal; vSide=side;
-        // The camera and the sun as this plate sees them, so a lifted plate keeps its own piece of the photo.
+        // The camera and the sun as this plate sees them, so a plate that is still landing keeps its own piece of the photo.
         mat3 turn=transpose(mat3(modelViewMatrix));
         vEye=-(turn*modelViewMatrix[3].xyz);
         vSun=turn*normalize(${SUN});
@@ -88,7 +88,7 @@ export function groundMaterial(detail, colours) {
   });
 }
 
-/** What shows through the hole a lifted plate leaves. */
+/** What shows through the hole a plate leaves until it lands. */
 export function emberMaterial(colours) {
   return new THREE.ShaderMaterial({
     uniforms: { rock: { value: colours.rock }, ember: { value: colours.ember } },

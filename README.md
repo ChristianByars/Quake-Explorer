@@ -1,6 +1,6 @@
 # Quake Explorer
 
-A globe you can take apart. See this week's earthquakes and why they struck, and look back at famous quakes.
+See this week's earthquakes on a globe, and look back at famous quakes.
 
 ## Run it
 

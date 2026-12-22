@@ -32,19 +32,34 @@ export function segmentDistance(lat, lon, lat1, lon1, lat2, lon2) {
   return distance(lat, lon, lat1 + (lat2 - lat1) * f, lon1 + wrap(lon2 - lon1) * f);
 }
 
-/** Nearest plate edge. `edges` rows are [isSubduction, "AF-AN", [lon, lat, lon, lat, ...]]. */
+/** Nearest plate edge. `edges` rows are [isSubduction, "AF-AN", [lon, lat, lon, lat, ...]], and only the last two are read. */
 export function nearestEdge(edges, lat, lon) {
-  let best = { km: Infinity, subduction: false, pair: [] };
-  for (const [subduction, name, c] of edges) {
+  let best = { km: Infinity, pair: [] };
+  for (const [, name, c] of edges) {
     for (let i = 0; i + 3 < c.length; i += 2) {
       const gap = Math.min(Math.abs(c[i + 1] - lat), Math.abs(c[i + 3] - lat));
       if (gap * 111 > best.km + 400) continue;
       const km = segmentDistance(lat, lon, c[i + 1], c[i], c[i + 3], c[i + 2]);
-      if (km < best.km) best = { km, subduction: !!subduction, pair: name.match(/[A-Z]{2}/g) || [] };
+      if (km < best.km) best = { km, pair: name.match(/[A-Z]{2}/g) || [] };
     }
   }
   return best;
 }
+
+/** The two plates of the nearest line, or null when it is more than `slop` pixels away. `pxPerKm` is the zoom. */
+export function lineAt(edges, lat, lon, pxPerKm, slop) {
+  const { km, pair } = nearestEdge(edges, lat, lon);
+  return km * pxPerKm <= slop ? pair : null;
+}
+
+/** Quakes are called shallow down to here, in km. */
+export const SHALLOW = 70;
+
+/**
+ * How the card places a quake `km` from the nearest plate line. Up to 25 km it is on the edge of both plates, because the
+ * outlines have small gaps between them. A deep one is under a plate: it may have broken inside another, sinking below it.
+ */
+export const placing = (km, depth) => ({ edge: km < 25, under: depth >= SHALLOW });
 
 /** Energy of a quake in tons of TNT (Gutenberg and Richter). */
 export const energyTons = M => 10 ** (1.5 * M + 4.8) / 4.184e9;
