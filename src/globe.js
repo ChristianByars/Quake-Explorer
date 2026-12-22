@@ -10,6 +10,7 @@ import { tilesFor } from './tiles.js';
 const FOV = 28;
 const MIN_HEIGHT = 0.07; // closest the camera gets, in Earth radii
 const SEAM = 1.4, LIT = 3; // width of a plate seam, and of one that is lit, in screen pixels
+const MOUSE = 8, TOUCH = 18; // how far beside a dot or a line a pointer still counts, in screen pixels
 const STILL = 200; // ms the view has to rest before sharper tiles are asked for
 /** How far from the middle of the Earth borders are drawn: as low as they can sit without sinking, or they slide off their place near the edge of a close view. The ground, dots and names are at 1. */
 const BORDER = 1.0004;
@@ -259,8 +260,10 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
   }
   /** The wheel moves the globe under a mouse that stays put, so what is there is looked up again once it has. */
   let wheeled = null;
+  /** The globe is moving by itself, so nothing stays under the mouse. */
+  const adrift = () => !!(fly || spin || glide);
   function hover(e) {
-    const [x, y] = local(e), p = pick(x, y, 8);
+    const [x, y] = local(e), p = adrift() ? null : pick(x, y, MOUSE);
     canvas.style.cursor = p ? 'pointer' : 'grab';
     on.hover(p, x, y);
   }
@@ -308,7 +311,7 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     drag = null;
     canvas.style.cursor = 'grab';
     on.hover(null);
-    if (!d.moved && e.type === 'pointerup') { const [x, y] = local(e); on.pick(pick(x, y, e.pointerType === 'mouse' ? 8 : 18), x, y); return; }
+    if (!d.moved && e.type === 'pointerup') { const [x, y] = local(e); on.pick(pick(x, y, e.pointerType === 'mouse' ? MOUSE : TOUCH), x, y); return; }
     if (performance.now() - d.t < 60 && Math.hypot(d.vx, d.vy) > 0.05 && !calm.matches) spin = { vx: d.vx, vy: d.vy };
   }
   canvas.addEventListener('pointerup', release);
@@ -409,7 +412,8 @@ export function createGlobe(host, { plates: rawPlates, borders, edges, phone }) 
     if (!dirty) return;
     dirty = false;
     place();
-    if (wheeled && !drag) hover(wheeled);
+    if (adrift()) on.hover(null);
+    else if (wheeled && !drag) hover(wheeled);
     wheeled = null;
     drawLines();
     renderer.render(scene, camera);

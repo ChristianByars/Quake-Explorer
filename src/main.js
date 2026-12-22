@@ -307,7 +307,7 @@ function putTip(n, x, y, right = globe.size().W) {
 }
 /** Where the open card starts, or the right edge of the stage. */
 const cardEdge = () => { const { W, inset } = globe.size(); return W - inset.right; };
-/** The plate line someone pressed: its two plates, and where the press was. It stays lit until the next press. */
+/** The plate line someone pressed: its two plates, and where the press was. It stays lit until `hold` is called again. */
 let held = null;
 function light(line) {
   globe.light(line?.pair);
@@ -317,6 +317,7 @@ function light(line) {
 function hold(line) {
   held = line;
   light(line);
+  globe.redraw(); // the label is put in place as the globe is drawn
 }
 globe.on.pick = p => {
   hold(p?.type === 'line' ? p : null);
