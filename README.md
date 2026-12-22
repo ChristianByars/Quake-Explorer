@@ -27,7 +27,7 @@ You need Python 3 for the local server and a recent Node for the tests (checked 
 ## Good to know
 
 - Wave speeds and shaking are simplified for teaching. Don't use them to judge real hazards.
-- The facts in `src/events.js` (dates, deaths, sizes) still need checking against USGS pages.
+- The facts in `src/events.js` were checked on 2026-12-21 against the USGS catalogue, NOAA and national agencies. Death tolls differ between sources.
 
 ## Sources
 
