@@ -224,7 +224,7 @@ function watchWaves(ev) {
     el('ol.steps', null, steps.map(s => el('li', null, el('button', { type: 'button', onclick: () => { S.playing = false; scrubWaves((s.t + 1) / end); } }, el('b', null, s.title), el('p', null, s.text))))),
     el('h2', null, 'Speed'),
     el('div.pills', null, [[1, 'Real time'], [10, '10 times'], [60, '60 times']].map(([v, text]) => el('button.pill', { type: 'button', 'aria-pressed': String(S.speed === v), onclick: e => { S.speed = v; for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, text))),
-    el('p.fine', null, 'Wave speeds are simplified from a standard model of the Earth. Rock colours follow the minerals down there: the upper mantle really is mostly green olivine.'),
+    el('p.fine', null, 'Wave speeds are simplified from a standard model of the Earth. Colours show how hot each layer is, not what you would see.'),
   ], { onclose: leaveWaves });
   time.show({
     name: 'Time since the quake', marks: steps.map((s, i) => ({ at: s.t / end, text: ['Quake', 'P at core', 'S stops', 'Inner core', 'Far side', 'S shadow'][i] })),

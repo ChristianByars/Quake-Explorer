@@ -27,7 +27,6 @@
   --outline: #0e2630;
   --label: #ffffff;
   --label-edge: #04101c;
-  --land: #f0cd88;
   --sea: #0a1f3d;
   --air: #6db4ff;
   --border: #fff4dc;
@@ -40,11 +39,12 @@
   --deep: #8fe0f5;
   --p-wave: #ffc94d;
   --s-wave: #8fe0f5;
-  --mantle-up: #7f9a57;
-  --mantle-mid: #4b8a8c;
-  --mantle-low: #5c3a3a;
-  --core-out: #ee7038;
-  --core-in: #f4e8cf;
+  --crust: #a88465;
+  --mantle-up: #452619;
+  --mantle-mid: #7a4630;
+  --mantle-low: #7c2c18;
+  --core-out: #d63f0c;
+  --core-in: #ffe6a6;
   --side: 336px;
   --bar: 104px;
   --card-w: 380px;
@@ -116,9 +116,9 @@ h2 { font: 750 18px/1.2 "Atkinson Hyperlegible Next", sans-serif; margin: 22px 0
 .label.pin { translate: -50% 0; pointer-events: auto; display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1.5px solid var(--edge); background: var(--solid); color: var(--on-solid); text-shadow: none; font: 650 15px/1 "Atkinson Hyperlegible Next", sans-serif; }
 div.label.pin { border-radius: 0; pointer-events: none; }
 .label.pin i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--on-solid); }
-.label.face { translate: -50% -50%; color: #fff; font: 650 15px/1.2 "Atkinson Hyperlegible Next", sans-serif; text-align: center; white-space: pre-line; text-shadow: 0 0 5px var(--mantle-low), 0 0 5px var(--mantle-low); }
+.label.face { translate: -50% -50%; color: #fff; font: 650 15px/1.2 "Atkinson Hyperlegible Next", sans-serif; text-align: center; white-space: pre-line; }
 .label.face.source { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--outline); }
-.label.face.dark { color: var(--outline); text-shadow: 0 0 5px var(--core-in), 0 0 5px var(--core-in); }
+.label.face.dark { color: var(--outline); text-shadow: 0 0 5px #fff, 0 0 5px #fff; }
 .label.face.p, .label.face.s { translate: 12px -50%; background: var(--p-wave); color: var(--outline); padding: 4px 9px; text-shadow: none; font-weight: 750; }
 .label.face.s { background: var(--s-wave); }
 
@@ -157,7 +157,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #card .pill[aria-pressed=true] { background: var(--on-card); border-color: var(--on-card); color: var(--card); }
 #card .rows .mag { font-size: 24px; display: inline; margin: 0; }
 .quiet { opacity: .82; }
-.ruler { position: relative; height: 168px; margin: 8px 0 10px; background: linear-gradient(var(--land) 0 5%, var(--mantle-up) 5% 58.6%, var(--mantle-mid) 58.6% 94.3%, var(--mantle-low) 94.3%); color: #fff; font-size: 14px; line-height: 1; overflow: hidden; }
+.ruler { position: relative; height: 168px; margin: 8px 0 10px; background: linear-gradient(var(--crust) 0 5%, var(--mantle-up) 5% 58.6%, var(--mantle-mid) 58.6% 94.3%, var(--mantle-low) 94.3%); color: #fff; font-size: 14px; line-height: 1; overflow: hidden; }
 .ruler em { position: absolute; font-style: normal; right: 10px; }
 .ruler .at { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #fff; }
 .ruler .at i { position: absolute; left: 26px; top: -11px; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--outline); }
@@ -239,6 +239,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #zoom { left: auto; right: 12px; bottom: 12px; }
   #zoom .round { width: 44px; height: 44px; }
   #back { left: 12px; bottom: 12px; }
+  .label.face:not(.p, .s, .source) { font-size: 12px; line-height: 1.1; }
 }
 @media (max-width: 480px) {
   /* The search box needs the whole row; the name stays for screen readers. */
@@ -258,6 +259,5 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   #mark { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #find { right: auto; left: calc(12px + env(safe-area-inset-left)); }
   #find-list { right: auto; left: 0; }
-  .label.face:not(.p, .s, .source) { font-size: 12px; line-height: 1.1; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

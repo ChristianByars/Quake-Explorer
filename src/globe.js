@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { D, RE, dir, toLatLon, wrap } from './geo.js';
 import { preparePlate, plateGeometry, stripGeometry, seamGeometry, seamMaterial, PLATE_BASE } from './plates.js';
-import { groundMaterial, emberMaterial, createGlow, loadMap } from './surface.js';
+import { NOISE, groundMaterial, emberMaterial, createGlow, loadMap } from './surface.js';
 import { createDetail } from './detail.js';
 import { tilesFor } from './tiles.js';
 import { traceAll, arrivals, reach, head } from './waves.js';
@@ -260,22 +260,25 @@ export function createGlobe(host, { plates: rawPlates, borders }) {
   const disc = new THREE.Mesh(
     new THREE.CircleGeometry(1, 160),
     new THREE.ShaderMaterial({
-      uniforms: Object.fromEntries([['off', 0], ['size', 1], ...[['crust', 'land'], ['upper', 'mantle-up'], ['trans', 'mantle-mid'], ['lower', 'mantle-low'], ['outer', 'core-out'], ['inner', 'core-in'], ['ink', 'outline']].map(([k, c]) => [k, colour(c)])].map(([k, v]) => [k, { value: v }])),
+      uniforms: Object.fromEntries([['off', 0], ['size', 1], ...[['crust', 'crust'], ['upper', 'mantle-up'], ['trans', 'mantle-mid'], ['lower', 'mantle-low'], ['outer', 'core-out'], ['inner', 'core-in'], ['ink', 'outline']].map(([k, c]) => [k, colour(c)])].map(([k, v]) => [k, { value: v }])),
       vertexShader: 'varying vec2 vP; uniform float size; void main(){ vP=position.xy*size; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 vP; uniform float off; uniform vec3 crust,upper,trans,lower,outer,inner,ink;
-        float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-        float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
-        float fbm(vec2 p){ return noise(p)*.55+noise(p*2.1+7.)*.3+noise(p*4.3+3.)*.15; }
+        ${NOISE}
         void main(){
           float r=sqrt(dot(vP,vP)+off*off), w=fwidth(r)*.75;
-          vec2 polar=vec2(atan(vP.x,vP.y)*4.,r*9.);
-          float n=fbm(vP*9.+fbm(vP*5.)*2.);
-          vec3 c=mix(inner,inner*1.25,n);
-          c=mix(c,mix(outer*.72,outer*1.3,smoothstep(.25,.75,n)),smoothstep(.1917-w,.1917+w,r));
-          vec3 lo=mix(lower*.8,lower*1.22,fbm(polar*1.4)); c=mix(c,lo,smoothstep(.5462-w,.5462+w,r));
-          c=mix(c,trans*mix(.85,1.15,n),smoothstep(.8964-w,.8964+w,r));
-          c=mix(c,upper*mix(.82,1.2,fbm(polar*2.)),smoothstep(.9356-w,.9356+w,r));
-          c=mix(c,crust,smoothstep(.9945-w,.9945+w,r));
+          vec3 way=vec3(vP/max(1e-4,length(vP)),0.);
+          // Rock in bands that follow the layers, hotter and brighter on the way down. Then liquid iron, then the core.
+          float grain=fbm(vec3(vP*34.,1.)), bands=fbm(way*5.+vec3(0.,0.,r*26.)), swirl=fbm(vec3(vP*8.+fbm(vec3(vP*5.,2.))*2.4,3.));
+          float rough=.62+.5*grain+.34*bands, deep=smoothstep(.8964,.5462,r);
+          float vein=(1.-smoothstep(.0,.09,abs(fbm(vec3(vP*7.,5.))-.5)))*deep;
+          vec3 hot=mix(lower,outer*.62,deep*deep*.75);
+          vec3 c=mix(inner,vec3(1.),1.-smoothstep(.0,.15,r))*mix(.94,1.04,swirl);
+          vec3 iron=outer*mix(.5,1.45,smoothstep(.25,.78,swirl))+inner*.3*exp((.1917-r)*22.);
+          c=mix(c,iron,smoothstep(.1917-w,.1917+w,r));
+          c=mix(c,mix(hot*rough,outer*.9,vein*.45),smoothstep(.5462-w,.5462+w,r));
+          c=mix(c,trans*rough,smoothstep(.8964-w,.8964+w,r));
+          c=mix(c,upper*rough,smoothstep(.9356-w,.9356+w,r));
+          c=mix(c,crust*(.8+.4*grain),smoothstep(.9945-w,.9945+w,r));
           for(int i=0;i<2;i++){ float b=i==0?.1917:.5462; c=mix(ink,c,smoothstep(0.,w*1.6,abs(r-b)-w)); }
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
