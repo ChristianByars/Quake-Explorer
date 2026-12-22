@@ -4,7 +4,7 @@
   --outline: #0e2630;
   --label: #23322c;
   --label-sea: #b9dce6;
-  --backdrop: #d3e2e6;
+  --backdrop: #5fa9c2;
   --shadow: 24 56 68;
   --panel: #f5f9fa;
   --panel-hover: #e0ebee;
@@ -53,6 +53,7 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
 p { margin: 0; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#stage :focus-visible { outline-color: var(--ink); }
 #card :focus-visible, #labels :focus-visible { outline-color: var(--accent); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
