@@ -28,7 +28,6 @@ export function createLabels(host, globe, { countries }) {
     if (live.has(l)) return live.get(l);
     const n = document.createElement(l.click ? 'button' : 'div');
     n.className = 'label ' + l.cls;
-    if (l.swatch) { const i = document.createElement('i'); i.style.background = l.swatch; n.append(i); }
     n.append(l.text);
     if (l.click) { n.type = 'button'; n.tabIndex = -1; n.addEventListener('click', l.click); }
     host.append(n);
@@ -54,7 +53,7 @@ export function createLabels(host, globe, { countries }) {
     const tryOne = l => {
       const pin = l.cls.startsWith('pin'), p = globe.project(l.lat, l.lon, pin ? 0.02 : 0.22);
       if (!p || (l.cls === 'sea' && said.has(l.text))) return;
-      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? (l.swatch ? 45 : 25) : 6), h = pin ? 30 : 17;
+      const w = width(l.text, l.cls.split(' ')[0]) + (pin ? 25 : 6), h = pin ? 30 : 17;
       const top = p.y + (pin ? drop(l) : -h / 2), left = p.x - w / 2;
       const r = [left, top, left + w, top + h];
       // A sea's name must not hang over the edge of the globe.

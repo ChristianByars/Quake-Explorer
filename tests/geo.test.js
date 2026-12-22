@@ -24,10 +24,6 @@ test('segmentDistance measures to the line, not only its ends', () => {
   near(g.segmentDistance(1, 180, 0, 178, 0, -178), 111.2, 0.2);
 });
 
-test('traceDistance takes the closest piece of a bent fault', () => {
-  near(g.traceDistance(0.5, 4, [[0, 0], [0, 2], [0, 6]]), 55.6, 0.2);
-});
-
 test('nearestEdge finds the Japan Trench from Tohoku and names both plates', () => {
   const edges = JSON.parse(readFileSync(new URL('../data/boundaries.json', import.meta.url)));
   const e = g.nearestEdge(edges, 38.3, 142.37);

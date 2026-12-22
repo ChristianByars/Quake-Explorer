@@ -15,7 +15,7 @@ const STILL = 200; // ms the view has to rest before sharper tiles are asked for
 /**
  * How far from the middle of the Earth things are drawn. The ground, dots and names are at 1, so clicks land on them.
  * Lines and filled areas sit as low as they can without sinking, or they slide off their place near the edge of a close view.
- * Marks (rings, faults and areas) share one height: they write no depth, so renderOrder decides which is on top.
+ * Marks (rings and areas) share one height: they write no depth, so renderOrder decides which is on top.
  */
 const AT = { border: 1.0004, mark: 1.0006 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -90,7 +90,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     world.add(borderLines);
   }
 
-  /* ---------- ribbons: lines with a real width, for rings and faults ---------- */
+  /* ---------- ribbons: lines with a real width, for rings ---------- */
   function ribbon(count, fill, order) {
     const make = (color, o) => {
       const g = new THREE.BufferGeometry();
@@ -142,12 +142,11 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
     seams.material.uniforms.reach.value = SEAM / 2 / pxPerRad();
     pieces.forEach((p, i) => { seams.material.uniforms.lift.value[i] = p.up; p.strip.visible = landed && !p.up; });
     felt.visible = !!feltAt && landed;
-    fault.redraw?.(3.2 / pxPerRad());
     for (const r of Object.values(rings)) for (const m of r) m.visible = m.on && landed;
     for (const r of Object.values(rings)) if (r[0].visible) writeRing(r, ...r.spec, RING / pxPerRad());
   }
 
-  /* ---------- filled areas: where a quake was felt, how hard a city shakes ---------- */
+  /* ---------- filled area: where a quake was felt ---------- */
   const felt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: colour('accent'), transparent: true, opacity: 0.26, depthWrite: false }));
   felt.renderOrder = 10;
   felt.visible = false;
@@ -163,50 +162,6 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
       felt.geometry = g;
     }
     dirty = true;
-  }
-
-  const fault = new THREE.Group();
-  world.add(fault);
-  /** Draws a fault line and a patch coloured by `shade(lat, lon)`, which returns a hex colour or null. */
-  function setFault(trace, shadeAt, reachDeg) {
-    for (const c of [...fault.children]) { c.geometry.dispose(); fault.remove(c); }
-    fault.redraw = null;
-    dirty = true;
-    if (!trace) return;
-    const pts = [];
-    for (let j = 0; j + 1 < trace.length; j++)
-      for (let k = 0; k < 8; k++) pts.push([0, 1].map(i => mix(trace[j][i], trace[j + 1][i], k / 8)));
-    pts.push(trace.at(-1));
-    const curve = pts.map(p => V(dir(...p)));
-    const sides = curve.map((p, i) => curve[Math.min(curve.length - 1, i + 1)].clone().sub(curve[Math.max(0, i - 1)]).cross(p).normalize());
-    fault.lines = ribbon(curve.length, 'fault', 24);
-    fault.lines.forEach(m => { m.visible = true; fault.add(m); });
-    fault.redraw = px => fault.lines.forEach((m, which) => {
-      const a = m.geometry.attributes.position, half = px * (which ? 1 : 1.8), r = AT.mark;
-      curve.forEach((p, i) => {
-        a.setXYZ(i * 2, ...p.clone().addScaledVector(sides[i], half).multiplyScalar(r).toArray());
-        a.setXYZ(i * 2 + 1, ...p.clone().addScaledVector(sides[i], -half).multiplyScalar(r).toArray());
-      });
-      a.needsUpdate = true;
-    });
-    const N = 150, mid = trace[Math.floor(trace.length / 2)], k = Math.max(0.25, Math.cos(mid[0] * D));
-    const pos = [], col = [], idx = [];
-    for (let i = 0; i <= N; i++)
-      for (let j = 0; j <= N; j++) {
-        const lat = Math.max(-88, Math.min(88, mid[0] + reachDeg * ((2 * i) / N - 1))), lon = mid[1] + (reachDeg / k) * ((2 * j) / N - 1);
-        const s = shadeAt(lat, lon);
-        pos.push(...dir(lat, lon, AT.mark));
-        const c = new THREE.Color(s ? s[0] : '#fff');
-        col.push(c.r, c.g, c.b, s ? s[1] : 0);
-        if (i < N && j < N) { const q = i * (N + 1) + j; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); }
-      }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-    g.setIndex(idx);
-    const patch = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
-    patch.renderOrder = 9;
-    fault.add(patch);
   }
 
   /* ---------- markers: always face you, sized in screen pixels ---------- */
@@ -238,7 +193,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
         items = list.map(it => ({ ...it, v: V(dir(it.lat, it.lon)) }));
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(items.flatMap(i => i.v.toArray()), 3));
-        g.setAttribute('tint', new THREE.Float32BufferAttribute(items.flatMap(i => { const c = i.tint[0] === '#' ? new THREE.Color(i.tint) : colour(i.tint); return [c.r, c.g, c.b]; }), 3));
+        g.setAttribute('tint', new THREE.Float32BufferAttribute(items.flatMap(i => { const c = colour(i.tint); return [c.r, c.g, c.b]; }), 3));
         g.setAttribute('size', new THREE.Float32BufferAttribute(items.map(i => i.r), 1));
         mesh.geometry.dispose();
         mesh.geometry = g;
@@ -274,7 +229,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
   function place() {
     world.quaternion.setFromAxisAngle(X, view.lat * D).multiply(tmpQ.setFromAxisAngle(Y, -view.lon * D));
     world.updateMatrixWorld(true);
-    quakes.mesh.visible = quakes.on !== false && landing === null;
+    quakes.mesh.visible = landing === null;
     const h = view.h;
     camera.position.set(0, 0, 1 + h);
     camera.near = Math.max(0.01, h * 0.55);
@@ -524,7 +479,7 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
 
   return {
     canvas, on, pieces, quakes, view,
-    dress, flyTo, zoomBy, home, project, pick, ground, ring, setFelt, setFault,
+    dress, flyTo, zoomBy, home, project, pick, ground, ring, setFelt,
     pxPerDegree: () => pxPerRad() * D,
     dotZoom: () => markerZoom(),
     maxTexture: renderer.capabilities.maxTextureSize,
@@ -539,7 +494,6 @@ export function createGlobe(host, { plates: rawPlates, borders, phone }) {
       dirty = true;
     },
     lift(id) { for (const p of pieces) p.target = p.id === id ? Math.min(0.055, 0.03 + p.share * 0.1) : 0; },
-    show(set, yes) { set.on = yes; dirty = true; },
     redraw() { dirty = true; },
     /** Picks up the mode's colours from the stylesheet. */
     recolour() { sky.recolour(); dirty = true; },

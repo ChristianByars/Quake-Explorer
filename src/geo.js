@@ -32,14 +32,6 @@ export function segmentDistance(lat, lon, lat1, lon1, lat2, lon2) {
   return distance(lat, lon, lat1 + (lat2 - lat1) * f, lon1 + wrap(lon2 - lon1) * f);
 }
 
-/** Distance in km to a fault trace given as [[lat, lon], ...]. */
-export function traceDistance(lat, lon, trace) {
-  let best = Infinity;
-  for (let i = 0; i + 1 < trace.length; i++)
-    best = Math.min(best, segmentDistance(lat, lon, ...trace[i], ...trace[i + 1]));
-  return best;
-}
-
 /** Nearest plate edge. `edges` rows are [isSubduction, "AF-AN", [lon, lat, lon, lat, ...]]. */
 export function nearestEdge(edges, lat, lon) {
   let best = { km: Infinity, subduction: false, pair: [] };

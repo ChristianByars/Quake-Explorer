@@ -4,7 +4,7 @@ import { createGlobe } from './globe.js';
 import { createLabels } from './labels.js';
 import { createTimeline } from './timeline.js';
 import { createSearch } from './search.js';
-import { PLATE, HIST, CITIES, WHAT, MMI, MMIC } from './events.js';
+import { PLATE, HIST } from './events.js';
 
 const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
 const DAY = 864e5;
@@ -34,7 +34,7 @@ document.fonts.addEventListener('loadingdone', () => { labels.retype(); time.lay
 
 const S = {
   mode: 'week', quakes: [], start: 0, end: 0, live: false, min: 0,
-  sel: null, week: 1, playing: false, scenario: null,
+  sel: null, week: 1, playing: false,
 };
 const M = (x, d = 1) => 'M' + x.toFixed(d);
 const plateName = code => (PLATE[code] || plates.find(p => p.id === code)?.name || code) + ' plate';
@@ -268,53 +268,12 @@ function famousPanel() {
   refreshCurrent();
 }
 
-/* ================= what if ================= */
-const shakeAt = (w, lat, lon) => { const km = G.traceDistance(lat, lon, w.tr); return { km, mi: G.intensity(w.M, km, w.d) }; };
-function shakeColour(mi) {
-  const a = Math.min(9, Math.floor(mi)), f = Math.min(1, mi - a), hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-  const p = hex(MMIC[a]), q = hex(MMIC[a + 1]);
-  return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * f)).join(',')})`;
-}
-function whatPanel() {
-  browse.replaceChildren(
-    el('p.lead', null, 'What if a big fault broke today? These faults are real, and each size is one scientists think is possible there.'),
-    el('ul.rows', null, WHAT.map(w => { const r = row(w.M, w.n, w.s, () => showScenario(w)); r.firstChild.item = w; return r; })),
-  );
-  refreshCurrent();
-}
-function showScenario(w) {
-  clearCard();
-  S.scenario = w;
-  const mid = w.tr[Math.floor(w.tr.length / 2)];
-  const long = G.distance(...w.tr[0], ...w.tr.at(-1)) / 2, reach = (long + 10 ** ((3.67 + 1.17 * w.M - 3.5) / 3.19)) / 111;
-  const hits = CITIES.map(([name, lat, lon]) => ({ name, lat, lon, ...shakeAt(w, lat, lon) })).filter(c => c.mi >= 4 && c.km < 600).sort((a, b) => b.mi - a.mi).map(c => ({ ...c, level: Math.round(c.mi) }));
-  globe.flyTo(mid[0], mid[1], w.M >= 8.5 ? 2600 : w.M >= 7.8 ? 1500 : 1100);
-  globe.setFault(w.tr, (lat, lon) => { const { mi } = shakeAt(w, lat, lon); return mi < 3.5 ? null : [shakeColour(mi), Math.min(0.82, (mi - 3.5) * 0.9)]; }, reach);
-  openCard([
-    mag(w.M), el('p.title', null, w.n), el('p', null, w.f),
-    el('h2', null, 'Who would feel it'),
-    el('ul.shake', null, hits.map(c => el('li', null, el('b' + (c.level > 9 ? '.deep' : ''), { style: `background:${MMIC[c.level]}` }, MMI[c.level][0]), el('span', null, c.name, el('small', null, `${MMI[c.level][1]}. ${c.km < 10 ? 'Next to the fault' : G.span(c.km) + ' from the fault'}.`))))),
-    el('p.fine', null, 'I to X is the Mercalli scale, in the USGS ShakeMap colours. These are rough estimates from magnitude and distance (Bakun and Wentworth, 1997). The formula was fitted to California and leaves out local soil, so do not plan by it.'),
-  ], { onclose: () => { S.scenario = null; globe.setFault(null); clearSelection(); modeLabels(); } });
-  select(w, null);
-  $('ping').hidden = true;
-  globe.quakes.set(hits.map(c => ({ lat: c.lat, lon: c.lon, r: 5.5, tint: MMIC[c.level], item: { city: c.name, level: c.level } })));
-  globe.show(globe.quakes, true);
-  // Best-known cities first, so they keep their names when space is short.
-  const known = new Map(CITIES.map((c, i) => [c[0], i]));
-  labels.pin([...hits].sort((a, b) => known.get(a.name) - known.get(b.name)).map(c => ({ text: `${c.name} ${MMI[c.level][0]}`, lat: c.lat, lon: c.lon, under: 5.5, swatch: MMIC[c.level] })));
-  refreshCurrent();
-}
-
 /* ================= modes ================= */
-const FIRST_VIEW = { famous: [12, -120], whatif: [38, -112] };
-const PANEL = { week: weekPanel, famous: famousPanel, whatif: whatPanel };
+const FIRST_VIEW = { famous: [12, -120] };
+const PANEL = { week: weekPanel, famous: famousPanel };
 function modeLabels() {
-  const quakeDots = S.mode === 'week' || S.mode === 'famous' || !!S.scenario;
-  globe.show(globe.quakes, quakeDots);
   if (S.mode === 'famous') labels.pin(famous.map(q => ({ text: q.place.split(',')[0], lat: q.lat, lon: q.lon, under: fameSize(q.mag), click: () => showQuake(q) })));
-  else if (S.mode === 'whatif' && !S.scenario) labels.pin(WHAT.map(w => ({ text: w.n.split(',')[0], lat: w.tr[0][0], lon: w.tr[0][1], swatch: css('fault'), click: () => showScenario(w) })));
-  else if (S.mode === 'week') labels.pin([]);
+  else labels.pin([]);
 }
 /** The time bar is only there when there is time to move through. */
 function modeTime() {
@@ -366,14 +325,14 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented
 for (const [id, act] of [['zoom-in', () => globe.zoomBy(0.5)], ['zoom-out', () => globe.zoomBy(2)], ['zoom-home', () => globe.home()]]) $(id).addEventListener('click', act);
 globe.on.pick = p => {
   if (!p) return;
-  if (p.type === 'quake') { if (!p.item.city) showQuake(p.item); }
-  else if (p.plate && !S.scenario) showPlate(p.plate);
+  if (p.type === 'quake') showQuake(p.item);
+  else if (p.plate) showPlate(p.plate);
 };
 const tip = $('tip');
 globe.on.hover = (p, x, y) => {
   if (!p || p.type === 'ground') { tip.hidden = true; return; }
   const q = p.item;
-  tip.replaceChildren(...(q.city ? [el('b', null, q.city), el('small', null, `${MMI[q.level][0]}. ${MMI[q.level][1]}`)] : [el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end))]));
+  tip.replaceChildren(el('b', null, M(q.mag)), ' ' + q.place, el('small', null, q.famous ? q.date : G.ago(q.time, S.end)));
   tip.hidden = false;
   const { W } = globe.size();
   tip.style.transform = `translate(${Math.min(W - tip.offsetWidth - 8, x + 16)}px,${y > 90 ? y - tip.offsetHeight - 12 : y + 20}px)`;

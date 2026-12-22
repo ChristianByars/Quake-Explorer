@@ -1,4 +1,4 @@
-/* Every colour on the page, by the job it does. Change them here and nowhere else. Only the USGS shaking scale is kept apart, in src/events.js. */
+/* Every colour on the page, by the job it does. Change them here and nowhere else. */
 /* These change with the mode. Registering them lets the browser fade from one to the next. */
 @property --backdrop { syntax: "<color>"; inherits: true; initial-value: #04101c; }
 @property --haze { syntax: "<color>"; inherits: true; initial-value: #5f8fd6; }
@@ -9,7 +9,6 @@
 @property --card-raise { syntax: "<color>"; inherits: true; initial-value: #1160a8; }
 :root { --backdrop: #04101c; --haze: #5f8fd6; --panel: #0f62ad; --panel-hover: #0b5093; --panel-line: #93c2ef; --card: #0a4a86; --card-raise: #1160a8; }
 :root[data-mode=famous] { --backdrop: #150905; --haze: #d9773c; --panel: #a3421b; --panel-hover: #8b3512; --panel-line: #efb497; --card: #7a2f12; --card-raise: #9a3f1b; }
-:root[data-mode=whatif] { --backdrop: #031312; --haze: #37b3a2; --panel: #08746a; --panel-hover: #066057; --panel-line: #86cfc5; --card: #05564f; --card-raise: #0a7067; }
 :root {
   transition: --backdrop .33s, --haze .33s, --panel .33s, --panel-hover .33s, --panel-line .33s, --card .33s, --card-raise .33s;
   --ink: #fbf6ea;
@@ -29,8 +28,6 @@
   --label: #ffffff;
   --label-edge: #04101c;
   --ring: #ffffff;
-  --on-shake: #000000; /* letters on the USGS shaking colours */
-  --on-shake-deep: #ffffff;
   --sea: #0a1f3d;
   --air: #6db4ff;
   --haze-heart: #ffc98a;
@@ -39,7 +36,6 @@
   --dust: #3f2919;
   --border: #fff4dc;
   --seam: #f0a27c;
-  --fault: #ff5a30;
   --rock: #4a3226;
   --ember: #e2571f;
   --shallow: #ff5a36;
@@ -123,7 +119,6 @@ h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 .label.pin { translate: -50% 0; pointer-events: auto; display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 11px; border-radius: var(--corner); border: 1.5px solid var(--edge); background: var(--solid); color: var(--on-solid); text-shadow: none; font: 600 15px/1 var(--font); }
 div.label.pin { pointer-events: none; }
 button.label.pin::after { content: ""; position: absolute; inset: -8px 0; } /* 44 px to touch */
-.label.pin i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--on-solid); }
 
 #ping { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 #ping::before, #ping::after { content: ""; position: absolute; width: calc(2 * var(--r)); height: calc(2 * var(--r)); left: calc(-1 * var(--r) - 3px); top: calc(-1 * var(--r) - 3px); border-radius: 50%; border: 3px solid var(--ring); box-shadow: 0 0 0 2px var(--outline); }
@@ -167,11 +162,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .ruler .at i { position: absolute; left: 26px; top: -11px; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--outline); }
 .ruler .at b { position: absolute; left: 56px; top: 7px; background: var(--card); padding: 4px 7px; font-size: 15px; }
 .ruler .at.low b { top: -31px; }
-.shake { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 7px; }
-.shake li { display: grid; grid-template-columns: 46px 1fr; gap: 12px; line-height: 1.3; align-items: start; }
-.shake b { font: 800 16px/1 var(--font); color: var(--on-shake); text-align: center; padding: 8px 0; border-radius: var(--corner); }
-.shake b.deep { color: var(--on-shake-deep); }
-.shake small { display: block; opacity: .82; font-size: 14.5px; }
 #card .fine { opacity: .8; }
 
 /* ---------- time bar ---------- */
