@@ -175,7 +175,7 @@ function showPlace(p) {
 
 /* ================= dots and their key, the same in both modes ================= */
 /** Strongest first, so small dots land on top of big ones. */
-const plot = quakes => globe.quakes.set([...quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: G.magStep(q.mag), item: q })));
+const setDots = quakes => globe.quakes.set([...quakes].sort((a, b) => b.mag - a.mag).map(q => ({ lat: q.lat, lon: q.lon, r: G.dotSize(q.mag), tint: G.magStep(q.mag), item: q })));
 /** Each colour step: the middle of its magnitudes, and its name. The dots run from 2.5 to 9.5. */
 const STEPS = [[3.25, 'Under 4'], [4.5, '4 to 4.9'], [5.5, '5 to 5.9'], [6.5, '6 to 6.9'], [8.25, '7 and up']];
 const key = () => el('div.key', { role: 'group', 'aria-label': 'Magnitude' }, STEPS.map(([mid, text]) => el('span', null, el('i', { style: `--dot:${(2 * G.dotSize(mid)).toFixed(1)}px;background:var(--${G.magStep(mid)})` }), text)));
@@ -192,7 +192,7 @@ function sizeQuakes() {
   });
 }
 function plotQuakes() {
-  plot(S.quakes);
+  setDots(S.quakes);
   sizeQuakes();
 }
 function weekPanel() {
@@ -282,7 +282,7 @@ function setMode(m, { quiet } = {}) {
   S.mode = app.dataset.mode = document.documentElement.dataset.mode = m;
   fade(performance.now() + 400);
   for (const b of $('modes').children) { const on = b.dataset.mode === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
-  if (m === 'famous') plot(famous);
+  if (m === 'famous') setDots(famous);
   else if (m === 'week') plotQuakes();
   PANEL[m]();
   browse.scrollTop = 0;

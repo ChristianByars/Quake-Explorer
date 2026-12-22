@@ -82,7 +82,7 @@ export function span(km) {
 /** Half the width of a quake's dot, in pixels before zooming: from 3 at M2.5 up to 12 at M9.5, and held there outside that. */
 export const dotSize = M => 3 + (9 * (Math.max(2.5, Math.min(9.5, M)) - 2.5)) / 7;
 
-/** How tall a quake's mark is in the time bar, up to 1. Steeper than the dots, so the strongest quakes stand out. */
+/** How tall a quake's mark is in the time bar, up to 1. Steeper than the dots, so the strongest quakes stand out, and full height from about M8. */
 const markHeight = M => Math.min(1, (2.7 * 1.58 ** (M - 2.5)) / 34);
 
 /**

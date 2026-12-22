@@ -103,7 +103,7 @@ h2 { font: 700 18px/1.2 var(--font); margin: 22px 0 6px; }
 .choice[aria-pressed=true] { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
 .key { display: grid; gap: 5px; margin: 8px 0 0; font-size: 15.5px; }
 .key span { display: grid; grid-template-columns: 25px 1fr; align-items: center; gap: 9px; }
-.key i { box-sizing: content-box; justify-self: center; width: var(--dot); height: var(--dot); border-radius: 50%; border: 2px solid var(--ink); } /* the colour is as wide as on the globe */
+.key i { box-sizing: content-box; justify-self: center; width: var(--dot); height: var(--dot); border-radius: 50%; border: 2px solid var(--ink); } /* the colour is as wide as on the globe before zooming; the column fits the widest dot and its border */
 .key + .rows { margin-top: 14px; }
 .fine { font-size: 14px; line-height: 1.45; opacity: .92; margin-top: 22px; }
 .fine a, #card a { color: inherit; text-underline-offset: 3px; }
