@@ -192,11 +192,11 @@ const key = () => el('div.key', { role: 'group', 'aria-label': 'Magnitude' }, ST
 /** `outlines` stays null until the file is there. */
 let places = countries.map(([name, lat, lon]) => ({ name, lat, lon, country: true })), outlines = null;
 /** What the search and the list both choose from. */
-const choose = () => (S.mode === 'week' ? { quakes: S.quakes, places, outlines, filters: S.filters, end: S.end, at: S.at } : { quakes: FAMOUS, places, outlines });
+const known = () => (S.mode === 'week' ? { quakes: S.quakes, places, outlines, filters: S.filters, end: S.end, at: S.at } : { quakes: FAMOUS, places, outlines });
 let found = results({ quakes: [] });
 /** Draws what the search, the filters, the sort and the time bar leave. `keep` holds the list still for whoever is reading it. */
 function update(keep) {
-  found = results({ ...choose(), pick: S.pick, sort: S.sort });
+  found = results({ ...known(), pick: S.pick, sort: S.sort });
   sizeQuakes();
   drawPanel(keep);
   pinNames();
@@ -524,8 +524,15 @@ function turn() {
   S.early = !found.total || (S.pick.kind === 'country' && !outlines);
   if (face && !trail.length) globe.flyTo(face.lat, face.lon, face.km);
 }
+function setPick(place) {
+  S.pick = place;
+  S.early = false;
+  toList();
+  chosen();
+  browse.scrollTop = 0;
+}
 const search = createSearch({
-  find: text => ({ places: options({ ...choose(), text }), note: allPlaces ? 'No place with that name.' : 'Loading cities.' }),
+  find: text => ({ ...options({ ...known(), text }), note: allPlaces ? 'No place with that name.' : 'Loading cities.' }),
   onType() {
     act();
     loadPlaces();
@@ -533,19 +540,10 @@ const search = createSearch({
     if (S.playing) { S.playing = false; time.playing(false); } // the dots hold still while someone types
   },
   onPick(place) {
-    S.pick = place;
-    toList();
-    chosen();
-    browse.scrollTop = 0;
+    setPick(place);
     turn();
   },
-  onClear() {
-    S.pick = null;
-    S.early = false;
-    toList();
-    chosen();
-    browse.scrollTop = 0;
-  },
+  onClear: () => setPick(null),
   onNear(p) { act(); showPlace(p); },
   onRefused: () => open({ kids: [el('p.title', null, 'Your browser did not share a location'), el('p', null, 'Go back and type your city in the search box instead.')] }),
   say,
@@ -572,7 +570,7 @@ phone.addEventListener('change', () => { layout(); if (S.mode === 'week') weekTi
 
 /* ================= data in ================= */
 function load(feed, live) {
-  const same = S.sel?.item.id;
+  const same = S.sel?.item.id, first = !S.quakes.length;
   S.end = feed.metadata?.generated || Date.now();
   // The feed also lists explosions and the like. The saved week has no types, and is all earthquakes.
   S.quakes = feed.features.map(({ properties: p, geometry: { coordinates: [lon, lat, km] } }) => ({ type: p.type, id: p.url, mag: p.mag, place: p.place || 'Unknown place', time: p.time, url: p.url, felt: p.felt, lon, lat, depth: Math.max(0, km) }))
@@ -585,7 +583,7 @@ function load(feed, live) {
   if (S.mode !== 'week') return;
   setDots(S.quakes);
   weekTime();
-  if (S.early) turn(); // a place was picked before there was anything to find
+  if (first && S.early) turn(); // a place was picked before there was anything to find
 }
 async function refresh() {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);

@@ -1,4 +1,4 @@
-// Pure maths: no page, no three.js. Tested in tests/geo.test.js.
+// Pure maths: no page, no three.js. Tested in tests/geo.test.js, and the outlines of countries in tests/results.test.js.
 export const D = Math.PI / 180;
 export const RE = 6371; // km
 
@@ -32,8 +32,9 @@ export function segmentDistance(lat, lon, lat1, lon1, lat2, lon2) {
   return distance(lat, lon, lat1 + (lat2 - lat1) * f, lon1 + wrap(lon2 - lon1) * f);
 }
 
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** Between two unit vectors, in radians. */
+export const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
 
 /**
  * Makes a country's rings ready for `outlineDistance`. Each ring is [lon, lat, ...], every number the step from the one before in

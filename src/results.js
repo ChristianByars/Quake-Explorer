@@ -1,7 +1,7 @@
 // Which quakes are shown, in what order, which places a search offers, and where the globe should face. No page code, no three.js.
 // Tested in tests/results.test.js. The list, the dots and the time bar's marks are all drawn from one answer of `results`, so they
 // always agree, and a place's number in `options` is the length of the list it leads to.
-import { D, DEEP, RE, SHALLOW, dir, distance, outlineDistance, readOutline, toLatLon } from './geo.js';
+import { D, DEEP, RE, SHALLOW, angle, dir, distance, dot, outlineDistance, readOutline, toLatLon } from './geo.js';
 
 const DAY = 864e5;
 export const NEAR = 500; // km: how far from a city its quakes are looked for
@@ -34,17 +34,19 @@ const SPELT = {
   'Cabo Verde': ['Cape Verde'], Congo: ['Republic of the Congo'], Curaçao: ['Curacao'], Czechia: ['Czech Republic'],
   "Côte d'Ivoire": ['Ivory Coast'], 'DR Congo': ['Democratic Republic of the Congo'], eSwatini: ['Swaziland'], 'Faeroe Islands': ['Faroe Islands'],
   'Falkland Islands / Malvinas': ['Falkland Islands'], Fiji: ['Fiji Islands'], Macao: ['Macau'], Micronesia: ['Federated States of Micronesia'],
-  Myanmar: ['Burma (Myanmar)', 'Burma'], 'North Macedonia': ['Macedonia'], Philippines: ['Philippine Islands'], 'Timor-Leste': ['East Timor'],
+  Myanmar: ['Burma (Myanmar)', 'Burma'], 'North Macedonia': ['Macedonia'], Palestine: ['Palestinian Territory'], Philippines: ['Philippine Islands'], 'Timor-Leste': ['East Timor'],
+  'Saint Helena': ['St. Helena'], 'Saint Kitts and Nevis': ['St. Kitts and Nevis'], 'Saint Lucia': ['St. Lucia'], 'Saint Pierre and Miquelon': ['St. Pierre and Miquelon'],
+  'Saint Vincent and the Grenadines': ['St. Vincent and the Grenadines'], 'St-Barthélemy': ['Saint Barthélemy'], 'St-Martin': ['Saint Martin'],
   Turkey: ['Türkiye'], 'United States Virgin Islands': ['U.S. Virgin Islands'], 'Wallis and Futuna Islands': ['Wallis and Futuna'],
 };
 /** What people type for a country. No quake is named this way. */
-const TYPED = { 'United States': ['USA', 'US', 'America'], 'United Kingdom': ['UK', 'Britain'], 'United Arab Emirates': ['UAE'] };
+const TYPED = { 'United States': ['USA', 'US', 'America', 'United States of America'], 'United Kingdom': ['UK', 'Britain', 'Great Britain'], 'United Arab Emirates': ['UAE'] };
 
 const SIDE = '(?:north|south|east|west|northeast|northwest|southeast|southwest)';
-/** Words around a region's name that are not part of it: "Japan region", "northern Peru", "off the east coast of Honshu". */
-const AROUND = [/ region$/i, new RegExp(`^(?:(?:near|off) )?(?:the )?(?:${SIDE}(?:ern)? )?coast of (?:the )?`, 'i'), new RegExp(`^(?:${SIDE}ern|central) `, 'i')];
-/** And words that place a quake beside a region: "south of the Fiji Islands". */
-const BESIDE = new RegExp(`^(?:${SIDE}|off) of (?:the )?`, 'i');
+/** Words around a region's name that are not part of it: "Japan region", "northern Peru", "off the east coast of Honshu", "offshore Guatemala". */
+const AROUND = [/ region$/i, /^offshore /i, new RegExp(`^(?:(?:near|off) )?(?:the )?(?:${SIDE}(?:ern)? )?coast of (?:the )?`, 'i'), new RegExp(`^(?:${SIDE}ern|central) `, 'i')];
+/** And words that place a quake beside a country, or on a part of it: "south of the Fiji Islands", "South Island of New Zealand". */
+const BESIDE = new RegExp(`^(?:${SIDE}|off|(?:north|south) island) of (?:the )?`, 'i');
 
 /** The region at the end of a quake's name, and the country it is named after, if `countries` has it: a map from plain names. */
 function regionOf(q, countries) {
@@ -63,30 +65,35 @@ function shapeOf(rings) {
   if (!shapes.has(rings)) shapes.set(rings, readOutline(rings));
   return shapes.get(rings);
 }
+/** Whether a quake is named after a city: "5 km N of San Pedro, Argentina" is after San Pedro, and "San Pedro de Atacama" is not. */
+const calls = (q, city) => full(q).replace(/^\d+ km [NSEW]+ of /, '').split(', ').some(part => plain(part) === plain(city));
 const add = (map, key, q) => (map.has(key) ? map.get(key).push(q) : map.set(key, [q]));
 
-const kept = new WeakMap(); // quakes: how they are named, and which belong to a country. Kept until the quakes change.
+const kept = new WeakMap(); // quakes: how they are named, which country each is in by its name, and which belong to a country. Kept until the quakes change.
 function sortOut(quakes, places, outlines) {
   const old = kept.get(quakes);
   if (old?.places === places && old.outlines === outlines) return old;
-  const countries = new Map(), named = new Map(), areas = new Map();
+  const countries = new Map(), named = new Map(), areas = new Map(), home = new Map();
   for (const p of places) if (p.country) for (const name of [p.name, ...(SPELT[p.name] || [])]) countries.set(plain(name), p.name);
   for (const q of quakes) {
     const { country, name } = regionOf(q, countries), rings = outlines?.[country];
-    if (country && !(rings && outlineDistance(shapeOf(rings), q.lat, q.lon, FAR) > FAR)) add(named, country, q);
+    if (country && !(rings && outlineDistance(shapeOf(rings), q.lat, q.lon, FAR) > FAR)) {
+      add(named, country, q);
+      if (rings) home.set(q, country);
+    }
     else add(areas, plain(name), { name, q });
   }
-  const now = { places, outlines, named, areas, whole: new Map() };
+  const now = { places, outlines, named, areas, home, whole: new Map() };
   kept.set(quakes, now);
   return now;
 }
 
 /** A place's quakes, before any filter, and what they were found `by`: 'outline', 'name' or 'distance'. */
 function quakesOf(pick, quakes, places, outlines) {
-  const { named, areas, whole } = sortOut(quakes, places, outlines);
+  const { named, areas, home, whole } = sortOut(quakes, places, outlines);
   if (pick.kind === 'area') return { by: 'name', quakes: (areas.get(plain(pick.name)) || []).map(x => x.q) };
   if (pick.kind === 'city') {
-    const near = quakes.filter(q => Math.abs(pick.lat - q.lat) * D * RE <= NEAR && distance(pick.lat, pick.lon, q.lat, q.lon) <= NEAR), called = near.filter(q => ` ${plain(full(q))} `.includes(` ${plain(pick.name)} `));
+    const near = quakes.filter(q => Math.abs(pick.lat - q.lat) * D * RE <= NEAR && distance(pick.lat, pick.lon, q.lat, q.lon) <= NEAR), called = near.filter(q => calls(q, pick.name) && (!pick.where || !home.has(q) || home.get(q) === pick.where));
     return called.length ? { by: 'name', quakes: called } : { by: 'distance', quakes: near };
   }
   const called = named.get(pick.name) || [], rings = outlines?.[pick.name];
@@ -112,7 +119,7 @@ function sieve({ filters = ALL, end = null, at = 1 }) {
 /** The view that holds all these places: its middle, and the km of ground across it. Null when they don't fit in one. */
 function around(spots) {
   if (!spots.length) return null;
-  const all = spots.map(s => dir(s.lat, s.lon)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const all = spots.map(s => dir(s.lat, s.lon));
   const furthest = from => all.reduce((a, b) => (dot(from, b) < dot(from, a) ? b : a));
   // Steps towards whichever place is furthest, each shorter than the last, end up in the middle of them all.
   let mid = all[0];
@@ -121,7 +128,7 @@ function around(spots) {
     if (len < 1e-6) return null; // opposite sides of the Earth
     mid = next.map(v => v / len);
   }
-  const reach = Math.acos(Math.min(1, dot(mid, furthest(mid))));
+  const reach = angle(mid, furthest(mid));
   if (reach > WIDEST * D) return null;
   const [lat, lon] = toLatLon(mid);
   return { lat, lon, km: Math.max(CITY, 2.5 * RE * Math.sin(reach)) }; // a quarter more than they span
@@ -146,20 +153,20 @@ export function results({ quakes, places = [], outlines = null, pick = null, sor
 }
 
 /* ---------- places to pick ---------- */
-export const MOST = 8; // options, at most
+const MOST = 8; // options, at most
 
 /** How well a place fits the text: 0 for its whole name, 1 when it starts that way, 2 when a later word does, 3 not at all. */
 const fit = (keys, text) => Math.min(...keys.map(key => (key === text ? 0 : key.startsWith(text) ? 1 : key.includes(' ' + text) ? 2 : 3)));
 const keysOf = p => (p.keys ??= [p.name, ...((p.country && [...(TYPED[p.name] || []), ...(SPELT[p.name] || [])]) || [])].map(plain));
 
 /**
- * The places someone may mean by `text`, the best match first, as {kind, name, where, lat, lon, count}. `kind` is 'country', 'city'
- * or 'area', `where` is a city's country, and `count` is how many quakes picking it shows, or null while that can't be known.
- * The rest is as for `results`.
+ * The `places` someone may mean by `text`, the best match first, and the `total` of matches, as only the first few are given. Each is
+ * {kind, name, where, lat, lon, count}: `kind` is 'country', 'city' or 'area', `where` is a city's country, and `count` is how many
+ * quakes picking it shows, or null while that can't be known. The rest is as for `results`.
  */
 export function options({ quakes, places = [], outlines = null, text, ...rest }) {
   const said = plain(text);
-  if (!said) return [];
+  if (!said) return { places: [], total: 0 };
   const { passes, struck } = sieve(rest), found = [];
   const offer = (place, keys) => {
     const fits = fit(keys, said);
@@ -173,8 +180,8 @@ export function options({ quakes, places = [], outlines = null, text, ...rest })
   for (const p of places) if (!p.country) offer({ kind: 'city', name: p.name, where: p.where, lat: p.lat, lon: p.lon }, keysOf(p));
   const size = ({ place }) => place.count ?? Infinity; // a country whose outline isn't there yet is likelier than a city
   const best = (a, b) => a.fits - b.fits || (size(a) === size(b) ? 0 : size(b) - size(a));
-  // Many small cities have quakes near them. They would push China out of "chi", so among equal matches they get the seats that are left.
-  const small = ({ place }) => place.kind === 'city';
-  const seated = found.sort((a, b) => a.fits - b.fits || small(a) - small(b) || best(a, b)).slice(0, MOST);
-  return seated.sort((a, b) => best(a, b) || small(a) - small(b)).map(x => x.place);
+  // Many small cities have quakes near them, and would push China out of "chi". So among equal matches, countries and areas with quakes get a seat first.
+  const waits = x => x.place.kind === 'city' || !size(x);
+  const seated = [...found].sort((a, b) => a.fits - b.fits || waits(a) - waits(b) || best(a, b)).slice(0, MOST);
+  return { places: found.sort(best).filter(x => seated.includes(x)).map(x => x.place), total: found.length };
 }

@@ -2,14 +2,14 @@
 import { $, el } from './dom.js';
 
 /**
- * - `find(text)`: the places for a text, as `options` in src/results.js gives them, and the `note` to show when there are none
+ * - `find(text)`: the `places` for a text and the `total`, as `options` in src/results.js gives them, and the `note` to show when there are none
  * - `onType()`: someone is typing. Nothing is picked yet
  * - `onPick(place)` and `onClear()`: a place was picked, or the picked one was cleared
  * - `onNear(place)` and `onRefused()`: what came of "Near me"
  * - `say(text)`: tells a screen reader
  */
 export function createSearch({ find, onType, onPick, onClear, onNear, onRefused, say }) {
-  const box = $('find-text'), wipe = $('find-clear'), near = $('near'), sheet = $('options'), list = $('places'), none = $('no-place');
+  const box = $('find-text'), wipe = $('find-clear'), near = $('near'), panel = $('options'), list = $('places'), none = $('no-place');
   const touch = matchMedia('(pointer: coarse)');
   let picked = '', open = false, shown = [], lit = 0; // the picked place's name, the places in the list, and the highlighted one
 
@@ -29,23 +29,23 @@ export function createSearch({ find, onType, onPick, onClear, onNear, onRefused,
   }
   /** Fills the list for the text in the box. `keep` leaves the highlight on the same place. */
   function draw(keep) {
-    const was = keep && shown[lit], { places, note } = find(box.value);
+    const was = keep && shown[lit], { places, total, note } = find(box.value);
     shown = places;
     open = true;
-    sheet.hidden = false;
+    panel.hidden = false;
     list.replaceChildren(...shown.map(option));
     list.hidden = !shown.length;
     none.hidden = !!shown.length;
     none.textContent = note;
     box.setAttribute('aria-expanded', String(!!shown.length));
-    if (!keep) sheet.scrollTop = 0;
+    if (!keep) panel.scrollTop = 0;
     light(Math.max(0, was ? shown.findIndex(p => p.kind === was.kind && p.name === was.name && p.lat === was.lat && p.lon === was.lon) : 0));
-    say(shown.length ? `${shown.length} place${shown.length === 1 ? '' : 's'} to pick from.` : note);
+    say(!total ? note : `${total} place${total === 1 ? ' matches' : 's match'}.${total > shown.length ? ` The first ${shown.length} are listed.` : ''}`);
   }
   function shut() {
     open = false;
     shown = [];
-    sheet.hidden = true;
+    panel.hidden = true;
     list.replaceChildren();
     box.setAttribute('aria-expanded', 'false');
     box.removeAttribute('aria-activedescendant');
@@ -56,7 +56,7 @@ export function createSearch({ find, onType, onPick, onClear, onNear, onRefused,
   }
   /** Closes the list and puts back the name of the picked place. */
   function leave() {
-    if (open) shut();
+    if (open) { shut(); say(''); } // how many places match no longer matters
     if (box.value !== picked) write(picked);
   }
   function pick(p) {
@@ -85,10 +85,16 @@ export function createSearch({ find, onType, onPick, onClear, onNear, onRefused,
   });
   box.addEventListener('keydown', e => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step && shown.length) light((lit + step + shown.length) % shown.length);
-    else if (e.key === 'Escape' && box.value) open || box.value !== picked ? leave() : clear();
-    else return;
+    if (!step || !shown.length) return;
+    light((lit + step + shown.length) % shown.length);
     e.preventDefault();
+  });
+  // Escape works from the X too.
+  box.parentNode.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !box.value) return;
+    e.preventDefault();
+    if (open || box.value !== picked) leave(); else clear();
+    box.focus();
   });
   $('find').addEventListener('submit', e => {
     e.preventDefault();
@@ -96,7 +102,7 @@ export function createSearch({ find, onType, onPick, onClear, onNear, onRefused,
     else if (!open && touch.matches) box.blur();
   });
   // A press on the X or on the list leaves the focus, and the keyboard on a phone, where it is.
-  for (const n of [wipe, sheet]) n.addEventListener('mousedown', e => e.preventDefault());
+  for (const n of [wipe, panel]) n.addEventListener('mousedown', e => e.preventDefault());
   wipe.addEventListener('click', () => { clear(); box.focus(); });
   box.parentNode.addEventListener('focusout', e => {
     // Going to another window and back changes nothing.
@@ -104,10 +110,10 @@ export function createSearch({ find, onType, onPick, onClear, onNear, onRefused,
   });
   // Not every press takes the focus away, least of all on a phone.
   document.addEventListener('pointerdown', e => {
-    if (open && !box.parentNode.contains(e.target) && !sheet.contains(e.target)) { leave(); box.blur(); }
+    if (open && !box.parentNode.contains(e.target) && !panel.contains(e.target)) { leave(); box.blur(); }
   }, true);
   // How much of the page the keyboard on a phone leaves in view.
-  const seen = window.visualViewport, measure = () => sheet.style.setProperty('--seen', seen.height + 'px');
+  const seen = window.visualViewport, measure = () => panel.style.setProperty('--seen', seen.height + 'px');
   if (seen) { measure(); seen.addEventListener('resize', measure); }
 
   near.addEventListener('click', () => {
